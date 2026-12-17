@@ -1,4 +1,332 @@
 {
-  "products": {},
+  "products": {
+    "binder": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "bundle": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "etb_30th": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "flowing_fists_bundle": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "flowing_fists_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "fp_s2": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "fp_s3": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "mew_figure": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "mini_tin": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "pitch_black_blister": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "pitch_black_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "tin_30th_sylveon_greninja": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    }
+  },
   "version": 2
 }
