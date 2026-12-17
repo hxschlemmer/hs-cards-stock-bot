@@ -1,8 +1,12 @@
 {
-  "_comentario": "ESTE es el único archivo que necesitas editar. Por producto: sell_price = precio al que vendes (para calcular margen), must_include = palabras que el título de Mercado Libre/Amazon DEBE traer, must_include_any = al menos una de estas, exclude = palabras extra que descartan la publicación. Por fuente: max_price = precio objetivo máximo que dispara alerta (rule 'lte' = menor o igual, 'lt' = estrictamente menor). Si una fuente no te interesa para un producto, borra su bloque.",
+  "_comentario": "ESTE es el único archivo que necesitas editar. Por producto: sell_price = precio al que vendes (margen y techo de las alertas de descuento/mínimo histórico), normal_price = precio normal de mercado (lo que suele costar en Mercado Libre/Amazon; si baja 15% o más de ahí y queda en o abajo de sell_price, alerta de descuento), priority = true se revisa en cada corrida, false rota entre corridas (cada ~10 min), must_include = palabras que el título de Mercado Libre/Amazon DEBE traer, must_include_any = al menos una de estas, exclude = palabras extra que descartan la publicación. Por fuente: max_price = precio objetivo máximo que dispara alerta de precio objetivo (rule 'lte' = menor o igual, 'lt' = estrictamente menor). Si una fuente no te interesa para un producto, borra su bloque.",
   "products": [
     {
       "key": "bundle",
+      "name": "Booster Bundle 30th Celebration (EN)",
+      "sell_price": 850,
+      "normal_price": 950,
+      "priority": true,
       "must_include": [
         "booster bundle"
       ],
@@ -10,14 +14,12 @@
         "30th",
         "30 aniversario"
       ],
-      "name": "Booster Bundle 30th Celebration (EN)",
-      "sell_price": 850,
       "sources": {
-        "amazon": {
-          "max_price": 500,
-          "query": "pokemon tcg 30th celebration booster bundle ingles"
-        },
         "mercadolibre": {
+          "max_price": 500,
+          "query": "pokemon tcg 30th celebration booster bundle ingles sellado"
+        },
+        "amazon": {
           "max_price": 500,
           "query": "pokemon tcg 30th celebration booster bundle ingles"
         },
@@ -33,6 +35,10 @@
     },
     {
       "key": "binder",
+      "name": "Binder Collection 30th Celebration (EN)",
+      "sell_price": 900,
+      "normal_price": 1000,
+      "priority": true,
       "must_include": [
         "binder"
       ],
@@ -40,14 +46,12 @@
         "30th",
         "30 aniversario"
       ],
-      "name": "Binder Collection 30th Celebration (EN)",
-      "sell_price": 950,
       "sources": {
-        "amazon": {
-          "max_price": 600,
-          "query": "pokemon tcg 30th celebration binder collection ingles"
-        },
         "mercadolibre": {
+          "max_price": 600,
+          "query": "pokemon tcg 30th celebration binder collection ingles sellado"
+        },
+        "amazon": {
           "max_price": 600,
           "query": "pokemon tcg 30th celebration binder collection ingles"
         },
@@ -62,6 +66,10 @@
     },
     {
       "key": "mini_tin",
+      "name": "Mini Tin 30th Celebration (EN)",
+      "sell_price": 420,
+      "normal_price": 460,
+      "priority": true,
       "must_include": [
         "mini tin"
       ],
@@ -69,21 +77,19 @@
         "30th",
         "30 aniversario"
       ],
-      "name": "Mini Tin 30th Celebration (EN)",
-      "sell_price": 420,
       "sources": {
-        "amazon": {
-          "max_price": 250,
-          "query": "pokemon tcg 30th celebration mini tin ingles"
-        },
         "mercadolibre": {
+          "max_price": 250,
+          "query": "pokemon tcg 30th celebration mini tin ingles sellado"
+        },
+        "amazon": {
           "max_price": 250,
           "query": "pokemon tcg 30th celebration mini tin ingles"
         },
         "walmart": {
           "max_price": 204,
-          "note": "ID de producto observado en revisiones de dic-2026; la URL corta /ip/<id> redirige a la página del producto.",
           "rule": "lte",
+          "note": "ID de producto observado en revisiones de dic-2026; la URL corta /ip/<id> redirige a la página del producto.",
           "urls": [
             "https://www.walmart.com.mx/ip/00019621415908"
           ]
@@ -94,6 +100,8 @@
       "key": "tin_30th_sylveon_greninja",
       "name": "Tin 30th Celebration Sylveon ex / Greninja ex (EN)",
       "sell_price": 800,
+      "normal_price": 900,
+      "priority": true,
       "must_include": [
         "tin"
       ],
@@ -107,21 +115,21 @@
       "note": "Hugo lo vio en $489 en Amazon EE. UU. vía The GeekChronicles, pero no envía a Mexicali. Por eso este bot SOLO vigila amazon.com.mx y Mercado Libre México: nada de amazon.com.",
       "sources": {
         "mercadolibre": {
-          "query": "pokemon tcg 30th celebration tin sylveon greninja ingles",
-          "max_price": 550
+          "max_price": 550,
+          "query": "pokemon tcg 30th celebration tin sylveon greninja ingles sellado"
         },
         "amazon": {
-          "query": "pokemon tcg 30th celebration tin sylveon greninja",
-          "max_price": 550
+          "max_price": 550,
+          "query": "pokemon tcg 30th celebration tin sylveon greninja ingles"
         }
       }
     },
     {
-      "exclude": [
-        "solo figura",
-        "figura sola"
-      ],
       "key": "mew_figure",
+      "name": "Figure Collection Mew 30th Celebration (EN)",
+      "sell_price": 1100,
+      "normal_price": 1150,
+      "priority": true,
       "must_include": [
         "mew"
       ],
@@ -130,14 +138,16 @@
         "30th",
         "30 aniversario"
       ],
-      "name": "Figure Collection Mew 30th Celebration (EN)",
-      "sell_price": 1100,
+      "exclude": [
+        "solo figura",
+        "figura sola"
+      ],
       "sources": {
-        "amazon": {
-          "max_price": 700,
-          "query": "pokemon tcg 30th celebration figure collection mew"
-        },
         "mercadolibre": {
+          "max_price": 700,
+          "query": "pokemon tcg 30th celebration figure collection mew ingles sellado"
+        },
+        "amazon": {
           "max_price": 700,
           "query": "pokemon tcg 30th celebration figure collection mew ingles"
         }
@@ -145,6 +155,10 @@
     },
     {
       "key": "etb_30th",
+      "name": "Elite Trainer Box 30th Celebration (EN)",
+      "sell_price": 1950,
+      "normal_price": 2200,
+      "priority": true,
       "must_include": [
         "elite trainer"
       ],
@@ -152,92 +166,64 @@
         "30th",
         "30 aniversario"
       ],
-      "name": "Elite Trainer Box 30th Celebration (EN)",
-      "sell_price": 1950,
       "sources": {
-        "amazon": {
-          "max_price": 1250,
-          "query": "pokemon tcg 30th celebration elite trainer box ingles"
-        },
         "mercadolibre": {
+          "max_price": 1250,
+          "query": "pokemon tcg 30th celebration elite trainer box ingles sellado"
+        },
+        "amazon": {
           "max_price": 1250,
           "query": "pokemon tcg 30th celebration elite trainer box ingles"
         }
       }
     },
     {
-      "key": "fp_s2",
+      "key": "fp_s1",
+      "name": "First Partner Illustration Collection 2026 S1 (EN)",
+      "sell_price": 700,
+      "normal_price": 750,
+      "priority": true,
       "must_include": [
         "first partner"
       ],
       "must_include_any": [
+        "s1",
+        "serie 1"
+      ],
+      "exclude": [
         "s2",
-        "serie 2"
-      ],
-      "name": "First Partner Illustration Collection 2026 S2 (EN)",
-      "sell_price": 550,
-      "sources": {
-        "amazon": {
-          "max_price": 300,
-          "query": "pokemon tcg first partner illustration collection s2 ingles"
-        },
-        "mercadolibre": {
-          "max_price": 300,
-          "query": "pokemon tcg first partner illustration collection s2 ingles"
-        },
-        "walmart": {
-          "max_price": 306,
-          "note": "Solo alerta si BAJA de $306: a precio directo no conviene, es producto lento.",
-          "rule": "lt",
-          "urls": [
-            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-first-partner-illustration-collection-2026-s2-en-ingles/00019621415597"
-          ]
-        }
-      }
-    },
-    {
-      "key": "fp_s3",
-      "must_include": [
-        "first partner"
-      ],
-      "must_include_any": [
         "s3",
+        "serie 2",
         "serie 3"
       ],
-      "name": "First Partner Illustration Collection 2026 S3 (EN)",
-      "sell_price": 550,
+      "note": "La S1 se vende mucho pero a reventa anda en $749+; solo conviene cerca del precio directo (~$320). Por eso el objetivo es $350.",
       "sources": {
-        "amazon": {
-          "max_price": 320,
-          "query": "pokemon tcg first partner illustration collection s3 ingles"
-        },
         "mercadolibre": {
-          "max_price": 320,
-          "query": "pokemon tcg first partner illustration collection s3 ingles"
+          "max_price": 350,
+          "query": "pokemon tcg first partner illustration collection s1 ingles sellado"
         },
-        "walmart": {
-          "max_price": 329,
-          "rule": "lt",
-          "urls": [
-            "https://www.bodegaaurrera.com.mx/ip/Cartas-Coleccionables-Pokemon-TCG-First-Partner-Illustration-Collection-2026-S3-en-Ingles/00019621415721"
-          ]
+        "amazon": {
+          "max_price": 350,
+          "query": "pokemon tcg first partner illustration collection s1 ingles"
         }
       }
     },
     {
       "key": "pitch_black_etb",
+      "name": "Mega Evolution Pitch Black Elite Trainer Box (EN)",
+      "sell_price": 1300,
+      "normal_price": 1400,
+      "priority": true,
       "must_include": [
         "pitch black",
         "elite trainer"
       ],
-      "name": "Mega Evolution Pitch Black Elite Trainer Box (EN)",
-      "sell_price": 1300,
       "sources": {
-        "amazon": {
-          "max_price": 1100,
-          "query": "pokemon tcg mega evolution pitch black elite trainer box ingles"
-        },
         "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution pitch black elite trainer box ingles sellado"
+        },
+        "amazon": {
           "max_price": 1100,
           "query": "pokemon tcg mega evolution pitch black elite trainer box ingles"
         },
@@ -252,6 +238,10 @@
     },
     {
       "key": "pitch_black_blister",
+      "name": "Mega Evolution Pitch Black 3-Pack Blister (EN)",
+      "sell_price": 450,
+      "normal_price": 480,
+      "priority": true,
       "must_include": [
         "pitch black"
       ],
@@ -260,14 +250,12 @@
         "3 pack",
         "3-pack"
       ],
-      "name": "Mega Evolution Pitch Black 3-Pack Blister (EN)",
-      "sell_price": 450,
       "sources": {
-        "amazon": {
-          "max_price": 320,
-          "query": "pokemon tcg mega evolution pitch black 3 pack blister ingles"
-        },
         "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution pitch black 3 pack blister ingles sellado"
+        },
+        "amazon": {
           "max_price": 320,
           "query": "pokemon tcg mega evolution pitch black 3 pack blister ingles"
         },
@@ -282,39 +270,449 @@
     },
     {
       "key": "flowing_fists_bundle",
+      "name": "Mega Evolution Flowing Fists Booster Bundle (EN) — sale feb 2027",
+      "sell_price": 725,
+      "normal_price": 700,
+      "priority": true,
       "must_include": [
         "flowing fists",
         "booster bundle"
       ],
-      "name": "Mega Evolution Flowing Fists Booster Bundle (EN) — sale 6 feb 2027",
-      "sell_price": 850,
+      "allow_preorder": true,
+      "note": "Dato real 17-dic-2026: preventa en Amazon México a $589 Prime (entrega 15 feb 2027; Amazon marca lanzamiento 13 feb). Ojo: a Hugo no lo dejó enviar a Mexicali al pagar. Venta estimada semana de lanzamiento $700-750; el objetivo $589 caza preventas a precio de tienda.",
       "sources": {
-        "amazon": {
-          "max_price": 500,
-          "query": "pokemon tcg mega evolution flowing fists booster bundle ingles"
-        },
         "mercadolibre": {
-          "max_price": 500,
+          "max_price": 589,
+          "query": "pokemon tcg mega evolution flowing fists booster bundle ingles sellado"
+        },
+        "amazon": {
+          "max_price": 589,
           "query": "pokemon tcg mega evolution flowing fists booster bundle ingles"
         }
       }
     },
     {
       "key": "flowing_fists_etb",
+      "name": "Mega Evolution Flowing Fists Elite Trainer Box (EN) — sale 6 feb 2027",
+      "sell_price": 1350,
+      "normal_price": 1450,
+      "priority": true,
       "must_include": [
         "flowing fists",
         "elite trainer"
       ],
-      "name": "Mega Evolution Flowing Fists Elite Trainer Box (EN) — sale 6 feb 2027",
-      "sell_price": 1400,
+      "allow_preorder": true,
       "sources": {
+        "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution flowing fists elite trainer box ingles sellado"
+        },
         "amazon": {
           "max_price": 1100,
           "query": "pokemon tcg mega evolution flowing fists elite trainer box ingles"
+        }
+      }
+    },
+    {
+      "key": "fp_s2",
+      "name": "First Partner Illustration Collection 2026 S2 (EN)",
+      "sell_price": 550,
+      "normal_price": 600,
+      "priority": false,
+      "must_include": [
+        "first partner"
+      ],
+      "must_include_any": [
+        "s2",
+        "serie 2"
+      ],
+      "exclude": [
+        "s1",
+        "s3",
+        "serie 1",
+        "serie 3"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 300,
+          "query": "pokemon tcg first partner illustration collection s2 ingles sellado"
         },
+        "amazon": {
+          "max_price": 300,
+          "query": "pokemon tcg first partner illustration collection s2 ingles"
+        },
+        "walmart": {
+          "max_price": 306,
+          "rule": "lt",
+          "note": "Solo alerta si BAJA de $306: a precio directo no conviene, es producto lento.",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-first-partner-illustration-collection-2026-s2-en-ingles/00019621415597"
+          ]
+        }
+      }
+    },
+    {
+      "key": "fp_s3",
+      "name": "First Partner Illustration Collection 2026 S3 (EN)",
+      "sell_price": 550,
+      "normal_price": 600,
+      "priority": false,
+      "must_include": [
+        "first partner"
+      ],
+      "must_include_any": [
+        "s3",
+        "serie 3"
+      ],
+      "exclude": [
+        "s1",
+        "s2",
+        "serie 1",
+        "serie 2"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg first partner illustration collection s3 ingles sellado"
+        },
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg first partner illustration collection s3 ingles"
+        },
+        "walmart": {
+          "max_price": 329,
+          "rule": "lt",
+          "urls": [
+            "https://www.bodegaaurrera.com.mx/ip/Cartas-Coleccionables-Pokemon-TCG-First-Partner-Illustration-Collection-2026-S3-en-Ingles/00019621415721"
+          ]
+        }
+      }
+    },
+    {
+      "key": "pitch_black_bundle",
+      "name": "Mega Evolution Pitch Black Booster Bundle (EN)",
+      "sell_price": 725,
+      "normal_price": 800,
+      "priority": false,
+      "must_include": [
+        "pitch black",
+        "booster bundle"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution pitch black booster bundle ingles sellado"
+        },
+        "amazon": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution pitch black booster bundle ingles"
+        }
+      }
+    },
+    {
+      "key": "delta_reign_etb",
+      "name": "Mega Evolution Delta Reign Elite Trainer Box (EN)",
+      "sell_price": 1300,
+      "normal_price": 1400,
+      "priority": false,
+      "must_include": [
+        "delta reign",
+        "elite trainer"
+      ],
+      "sources": {
         "mercadolibre": {
           "max_price": 1100,
-          "query": "pokemon tcg mega evolution flowing fists elite trainer box ingles"
+          "query": "pokemon tcg mega evolution delta reign elite trainer box ingles sellado"
+        },
+        "amazon": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution delta reign elite trainer box ingles"
+        }
+      }
+    },
+    {
+      "key": "delta_reign_bundle",
+      "name": "Mega Evolution Delta Reign Booster Bundle (EN)",
+      "sell_price": 725,
+      "normal_price": 800,
+      "priority": false,
+      "must_include": [
+        "delta reign",
+        "booster bundle"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution delta reign booster bundle ingles sellado"
+        },
+        "amazon": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution delta reign booster bundle ingles"
+        }
+      }
+    },
+    {
+      "key": "delta_reign_blister",
+      "name": "Mega Evolution Delta Reign 3-Pack Blister (EN)",
+      "sell_price": 450,
+      "normal_price": 480,
+      "priority": false,
+      "must_include": [
+        "delta reign"
+      ],
+      "must_include_any": [
+        "blister",
+        "3 pack",
+        "3-pack"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution delta reign 3 pack blister ingles sellado"
+        },
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution delta reign 3 pack blister ingles"
+        }
+      }
+    },
+    {
+      "key": "chaos_rising_etb",
+      "name": "Mega Evolution Chaos Rising Elite Trainer Box (EN)",
+      "sell_price": 1300,
+      "normal_price": 1400,
+      "priority": false,
+      "must_include": [
+        "chaos rising",
+        "elite trainer"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution chaos rising elite trainer box ingles sellado"
+        },
+        "amazon": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution chaos rising elite trainer box ingles"
+        }
+      }
+    },
+    {
+      "key": "chaos_rising_bundle",
+      "name": "Mega Evolution Chaos Rising Booster Bundle (EN)",
+      "sell_price": 725,
+      "normal_price": 800,
+      "priority": false,
+      "must_include": [
+        "chaos rising",
+        "booster bundle"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution chaos rising booster bundle ingles sellado"
+        },
+        "amazon": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution chaos rising booster bundle ingles"
+        }
+      }
+    },
+    {
+      "key": "chaos_rising_blister",
+      "name": "Mega Evolution Chaos Rising 3-Pack Blister (EN)",
+      "sell_price": 450,
+      "normal_price": 480,
+      "priority": false,
+      "must_include": [
+        "chaos rising"
+      ],
+      "must_include_any": [
+        "blister",
+        "3 pack",
+        "3-pack"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution chaos rising 3 pack blister ingles sellado"
+        },
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution chaos rising 3 pack blister ingles"
+        }
+      }
+    },
+    {
+      "key": "perfect_order_etb",
+      "name": "Mega Evolution Perfect Order Elite Trainer Box (EN)",
+      "sell_price": 1300,
+      "normal_price": 1400,
+      "priority": false,
+      "must_include": [
+        "perfect order",
+        "elite trainer"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution perfect order elite trainer box ingles sellado"
+        },
+        "amazon": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution perfect order elite trainer box ingles"
+        }
+      }
+    },
+    {
+      "key": "perfect_order_bundle",
+      "name": "Mega Evolution Perfect Order Booster Bundle (EN)",
+      "sell_price": 725,
+      "normal_price": 800,
+      "priority": false,
+      "must_include": [
+        "perfect order",
+        "booster bundle"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution perfect order booster bundle ingles sellado"
+        },
+        "amazon": {
+          "max_price": 575,
+          "query": "pokemon tcg mega evolution perfect order booster bundle ingles"
+        }
+      }
+    },
+    {
+      "key": "perfect_order_blister",
+      "name": "Mega Evolution Perfect Order 3-Pack Blister (EN)",
+      "sell_price": 450,
+      "normal_price": 480,
+      "priority": false,
+      "must_include": [
+        "perfect order"
+      ],
+      "must_include_any": [
+        "blister",
+        "3 pack",
+        "3-pack"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution perfect order 3 pack blister ingles sellado"
+        },
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution perfect order 3 pack blister ingles"
+        }
+      }
+    },
+    {
+      "key": "flowing_fists_blister",
+      "name": "Mega Evolution Flowing Fists 3-Pack Blister (EN) — sale 6 feb 2027",
+      "sell_price": 450,
+      "normal_price": 480,
+      "priority": false,
+      "must_include": [
+        "flowing fists"
+      ],
+      "allow_preorder": true,
+      "must_include_any": [
+        "blister",
+        "3 pack",
+        "3-pack"
+      ],
+      "sources": {
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution flowing fists 3 pack blister ingles sellado"
+        },
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution flowing fists 3 pack blister ingles"
+        }
+      }
+    },
+    {
+      "key": "mega_greninja_premium",
+      "name": "Mega Greninja ex Premium Collection (EN)",
+      "sell_price": 1050,
+      "normal_price": 1150,
+      "priority": false,
+      "must_include": [
+        "mega greninja"
+      ],
+      "must_include_any": [
+        "premium",
+        "collection"
+      ],
+      "exclude": [
+        "tin"
+      ],
+      "note": "Vista en ~$879 en dic-2026; reventa estimada $1,000-1,100.",
+      "sources": {
+        "mercadolibre": {
+          "max_price": 900,
+          "query": "pokemon tcg mega greninja ex premium collection ingles sellado"
+        },
+        "amazon": {
+          "max_price": 900,
+          "query": "pokemon tcg mega greninja ex premium collection ingles"
+        }
+      }
+    },
+    {
+      "key": "mega_zygarde_premium",
+      "name": "Mega Zygarde ex Premium Collection (EN)",
+      "sell_price": 875,
+      "normal_price": 925,
+      "priority": false,
+      "must_include": [
+        "mega zygarde"
+      ],
+      "must_include_any": [
+        "premium",
+        "collection"
+      ],
+      "note": "Precio directo observado $697 en dic-2026; reventa aún sin probar, estimada $900.",
+      "sources": {
+        "mercadolibre": {
+          "max_price": 725,
+          "query": "pokemon tcg mega zygarde ex premium collection ingles sellado"
+        },
+        "amazon": {
+          "max_price": 725,
+          "query": "pokemon tcg mega zygarde ex premium collection ingles"
+        }
+      }
+    },
+    {
+      "key": "mega_rayquaza_premium",
+      "name": "Mega Rayquaza ex Premium Tournament Collection (EN) — sale 12 feb 2027",
+      "sell_price": 1050,
+      "normal_price": 1150,
+      "priority": false,
+      "must_include": [
+        "mega rayquaza"
+      ],
+      "allow_preorder": true,
+      "must_include_any": [
+        "premium",
+        "tournament",
+        "collection"
+      ],
+      "note": "Precios estimados (aún no sale); ajustar cuando se conozca el precio de tienda.",
+      "sources": {
+        "mercadolibre": {
+          "max_price": 900,
+          "query": "pokemon tcg mega rayquaza ex premium tournament collection ingles sellado"
+        },
+        "amazon": {
+          "max_price": 900,
+          "query": "pokemon tcg mega rayquaza ex premium tournament collection ingles"
         }
       }
     }

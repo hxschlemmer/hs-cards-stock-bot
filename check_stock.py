@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
 """HS Cards — bot de alertas de stock Pokémon TCG (Walmart + Mercado Libre + Amazon).
 
-Revisa cada 5 minutos (GitHub Actions) si aparece producto sellado en
-inglés a precio de tienda (o cerca) en tres fuentes, y avisa por
-Telegram solo cuando aparece una oferta NUEVA que cumple el precio
-objetivo configurado en products.json:
+Revisa cada 5 minutos (GitHub Actions) un catálogo amplio de
+Pokémon TCG sellado en inglés en tres fuentes, y avisa por Telegram
+solo cuando aparece una oferta NUEVA. Tres tipos de alerta (si
+coinciden, van en un solo mensaje):
+
+- Precio objetivo: precio en o abajo del max_price de la fuente.
+- Descuento: precio 15% o más abajo del normal_price (precio normal
+  de mercado) y en o abajo de sell_price.
+- Mínimo histórico: precio rompe el mínimo observado antes en esa
+  fuente y queda en o abajo de sell_price.
+
+Los productos prioritarios se revisan en cada corrida; los
+secundarios rotan entre corridas (cada uno cada ~10 minutos) para no
+martillar Amazon ni alargar la corrida. Todo se configura en
+products.json.
 
 - Walmart México: páginas de producto (pickup en Mexicali). Limitación
   conocida: a veces devuelve el muro anti-bots "Verifica tu identidad".
@@ -19,12 +30,15 @@ objetivo configurado en products.json:
 Diseño a prueba de errores (fail-safe):
 - Si una fuente bloquea o falla, se registra BLOCKED/ERROR, no se manda
   alerta y NO se borra el estado conocido de esa fuente.
-- Solo alerta con señal clara de stock + precio que cumple el objetivo,
-  y solo una vez por oferta: si sigue en stock no repite. Vuelve a
-  avisar si aparece otra publicación distinta o el precio baja ≥5%.
+- Solo alerta con señal clara de stock y precio comprable, y solo una
+  vez por oferta: si sigue en stock no repite. Vuelve a avisar si
+  aparece otra publicación distinta o el precio baja ≥5%.
+- Descuento y mínimo histórico llevan techo en sell_price: un listado
+  de reventa inflado que "baja" pero sigue arriba de tu precio de
+  venta nunca alerta.
 
 Uso:
-    python3 check_stock.py [--dry-run] [--self-test]
+    python3 check_stock.py [--dry-run] [--self-test] [--all]
     python3 check_stock.py --source walmart|mercadolibre|amazon
     python3 check_stock.py --products products.json --state state.json
 
@@ -39,6 +53,7 @@ Variables de entorno (GitHub Secrets o .env local, NUNCA en el código):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html as html_lib
 import json
 import os
@@ -113,6 +128,15 @@ STORE_LABELS = {
     "amazon": "Amazon México",
 }
 
+# Alertas de descuento y mínimo histórico (dic-2026). Ambas con techo
+# en sell_price para no alertar por listados de reventa inflados.
+DISCOUNT_MIN_DROP = 0.15   # descuento: >=15% abajo del normal_price
+REALERT_DROP = 0.05        # re-avisar solo si baja otro >=5%
+HISTORIC_MIN_DROP = 0.02   # mínimo histórico: romperlo por >=2% (anti-spam)
+MIN_OBSERVE_FLOOR = 0.35   # no sembrar el mínimo con precios absurdos
+MIN_ALERT_MARGIN = 80      # descuento/mínimo solo si dejan >=$80 de margen
+ROTATION_GROUPS = 2        # secundarios rotan: cada uno cada ~10 min
+
 
 # ---------------------------------------------------------------------------
 # Utilidades
@@ -163,7 +187,13 @@ def title_matches(product: dict, title: str) -> bool:
     any_terms = product.get("must_include_any", [])
     if any_terms and not any(norm(term) in t for term in any_terms):
         return False
-    excludes = GLOBAL_EXCLUDE + product.get("exclude", [])
+    global_exclude = GLOBAL_EXCLUDE
+    if product.get("allow_preorder"):
+        # Pre-lanzamiento: asegurar preventa a precio de tienda ES la
+        # jugada; solo estos productos aceptan títulos de preventa.
+        global_exclude = [t for t in GLOBAL_EXCLUDE
+                          if t not in ("preventa", "pre-venta", "preventas")]
+    excludes = global_exclude + product.get("exclude", [])
     for term in excludes:
         if norm(term) in t:
             return False
@@ -551,9 +581,12 @@ class MercadoLibre:
 
 
 def filter_ml_items(product: dict, cfg: dict, items: list) -> dict | None:
-    """Mejor publicación de ML que cumple título, stock y precio objetivo."""
-    max_price = cfg["max_price"]
-    rule = cfg.get("rule", "lte")
+    """Publicación de ML más barata que cumple título y stock.
+
+    Ya NO filtra por precio objetivo: decide() necesita ver el precio
+    más barato en stock para detectar también descuentos y mínimos
+    históricos, no solo ofertas bajo el objetivo.
+    """
     best = None
     for item in items:
         title = item.get("title") or ""
@@ -567,7 +600,7 @@ def filter_ml_items(product: dict, cfg: dict, items: list) -> dict | None:
         if isinstance(qty, (int, float)) and qty <= 0:
             continue
         price = _clean_price(item.get("price"))
-        if not price_qualifies(max_price, rule, price):
+        if price is None:
             continue
         candidate = {
             "status": "in_stock",
@@ -597,12 +630,12 @@ def check_mercadolibre(product: dict, cfg: dict, client: MercadoLibre) -> dict:
                 "item_id": None, "branches": [], "detail": f"API ML {status}"}
     best = filter_ml_items(product, cfg, items)
     if best:
-        log(f"    mercadolibre: oferta que cumple ${best['price']:,.0f} "
-            f"({best['detail']})")
+        log(f"    mercadolibre: más barata en stock ${best['price']:,.0f} "
+            f"(objetivo ${cfg['max_price']:,.0f}) ({best['detail']})")
         return best
     return {"status": "out_of_stock", "price": None, "link": None,
             "item_id": None, "branches": [],
-            "detail": "sin publicación nueva que cumpla título y precio objetivo"}
+            "detail": "sin publicación nueva que cumpla título y stock"}
 
 
 # ---------------------------------------------------------------------------
@@ -708,13 +741,13 @@ def parse_amazon_results(html: str) -> list[dict]:
 
 
 def filter_amazon_results(product: dict, cfg: dict, results: list) -> dict | None:
-    max_price = cfg["max_price"]
-    rule = cfg.get("rule", "lte")
+    """Resultado de Amazon más barato que cumple título (ver ML: el
+    precio objetivo ya no filtra aquí, decide() clasifica la alerta)."""
     best = None
     for r in results:
         if not r["title"] or not title_matches(product, r["title"]):
             continue
-        if not price_qualifies(max_price, rule, r["price"]):
+        if r["price"] is None:
             continue
         candidate = {
             "status": "in_stock",
@@ -740,11 +773,12 @@ def check_amazon(product: dict, cfg: dict, client: AmazonMX) -> dict:
     log(f"    amazon: {len(results)} resultados parseados")
     best = filter_amazon_results(product, cfg, results)
     if best:
-        log(f"    amazon: oferta que cumple ${best['price']:,.0f} ({best['detail']})")
+        log(f"    amazon: más barato en stock ${best['price']:,.0f} "
+            f"(objetivo ${cfg['max_price']:,.0f}) ({best['detail']})")
         return best
     return {"status": "out_of_stock", "price": None, "link": None,
             "item_id": None, "branches": [],
-            "detail": "sin resultado que cumpla título y precio objetivo"}
+            "detail": "sin resultado que cumpla título y stock"}
 
 
 # ---------------------------------------------------------------------------
@@ -758,6 +792,24 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
 
     Devuelve (nuevo_estado_fuente, texto_alerta_o_None).
     Sin lectura fiable (blocked/error/unknown) conserva el estado.
+
+    Tres tipos de alerta; si coinciden varios, van en UN solo mensaje:
+    - Precio objetivo: precio cumple el max_price de la fuente
+      (comportamiento original).
+    - Descuento: precio >=15% abajo del normal_price del producto Y
+      deja al menos $80 de margen contra sell_price. Ese techo evita
+      alertar por listados de reventa inflados que "bajan" pero siguen
+      caros, y por ofertas con margen flaco que no valen la vuelta.
+    - Mínimo histórico: precio rompe el mínimo observado antes en esa
+      fuente (por >=2%, para no spamear con bajas de $1) Y deja al
+      menos $80 de margen. La primera observación siembra el mínimo en
+      silencio, sin alertar.
+
+    Cada tipo tiene su deduplicación: precio objetivo como siempre
+    (misma oferta no repite; otra publicación o baja >=5% sí),
+    descuento no repite al mismo precio (re-avisa si baja otro >=5% o
+    si la oferta desaparece y vuelve), y el mínimo histórico por
+    naturaleza solo avisa cuando hay un nuevo mínimo.
     """
     status = result["status"]
     if status in ("blocked", "error", "unknown"):
@@ -766,6 +818,15 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
 
     price = result["price"]
     in_stock = status == "in_stock"
+    sell = product.get("sell_price")
+    normal = product.get("normal_price")
+
+    # Estado previo: compatible con state.json viejo sin historial
+    # (campos ausentes se inicializan solos).
+    prev_min = prev.get("min_price")
+    prev_min_date = prev.get("min_date")
+    prev_discount = prev.get("discount_alert")
+
     qualifying = in_stock and price_qualifies(
         cfg["max_price"], cfg.get("rule", "lte"), price)
 
@@ -777,52 +838,135 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
         "item_id": result.get("item_id"),
         "branches": result.get("branches", []),
         "last_alert": prev.get("last_alert"),
+        "min_price": prev_min,
+        "min_date": prev_min_date,
+        "discount_alert": prev_discount,
     }
 
-    if not qualifying:
-        if in_stock:
-            log(f"    [{source}] en stock a ${price} pero NO cumple objetivo "
-                f"(tope ${cfg['max_price']}); sin alerta")
+    if not in_stock or price is None:
+        # Sin stock comprable no se observa precio: el mínimo histórico
+        # y la deduplicación de descuento se conservan tal cual.
         return new_state, None
 
-    # ¿Es la misma oferta ya avisada?
-    if prev.get("qualifying"):
-        same_item = (
-            prev.get("item_id") is not None
-            and prev.get("item_id") == result.get("item_id")
-        )
-        prev_price = prev.get("price")
-        price_dropped = (
-            isinstance(prev_price, (int, float)) and price is not None
-            and price <= prev_price * 0.95
-        )
-        # Walmart: misma URL pero sucursal nueva también amerita aviso.
-        new_branches = sorted(
-            set(result.get("branches") or []) - set(prev.get("branches") or []))
-        if same_item and not price_dropped and not new_branches:
-            log(f"    [{source}] misma oferta ya avisada; sin alerta repetida")
-            return new_state, None
-        if not same_item and prev.get("item_id") is None and not price_dropped:
-            log(f"    [{source}] ya estaba en stock con objetivo; sin repetir")
-            return new_state, None
+    # --- Mínimo histórico: observar precio y detectar ruptura ---
+    historic_line = None
+    # No sembrar/actualizar el mínimo con precios absurdos (publicación
+    # mal etiquetada): si es menos del 35% del precio normal, se ignora
+    # para el historial. La alerta de precio objetivo sí aplica igual.
+    plausible = normal is None or price >= normal * MIN_OBSERVE_FLOOR
+    if plausible and (prev_min is None or price < prev_min):
+        if (prev_min is not None and sell is not None
+                and price <= sell - MIN_ALERT_MARGIN
+                and price <= prev_min * (1 - HISTORIC_MIN_DROP)):
+            drop = (1 - price / prev_min) * 100
+            fecha = f" el {prev_min_date}" if prev_min_date else ""
+            historic_line = (
+                f"📉 Mínimo histórico: antes ${prev_min:,.0f}{fecha}, "
+                f"ahora ${price:,.0f} (-{drop:.0f}%)")
+        new_state["min_price"] = price
+        new_state["min_date"] = datetime.now(TZ_LOCAL).strftime("%Y-%m-%d")
 
-    sell = product.get("sell_price")
-    margin = (sell - price) if (sell is not None and price is not None) else None
+    # --- Descuento vs precio normal, con techo en sell_price ---
+    discount_line = None
+    discount_drop = None
+    is_discount = (
+        normal is not None and sell is not None
+        and price <= normal * (1 - DISCOUNT_MIN_DROP)
+        and price <= sell - MIN_ALERT_MARGIN
+    )
+    if is_discount:
+        already = (
+            isinstance(prev_discount, dict)
+            and isinstance(prev_discount.get("price"), (int, float))
+            and price > prev_discount["price"] * (1 - REALERT_DROP)
+        )
+        if already:
+            log(f"    [{source}] descuento ya avisado a "
+                f"${prev_discount['price']:,.0f}; sin repetir")
+        else:
+            discount_drop = (1 - price / normal) * 100
+            discount_line = (
+                f"🏷️ Descuento: normal ~${normal:,.0f}, "
+                f"ahora ${price:,.0f} (-{discount_drop:.0f}%)")
+            new_state["discount_alert"] = {
+                "item_id": result.get("item_id"), "price": price}
+    else:
+        # La oferta de descuento ya no está: limpiar la deduplicación
+        # para que la próxima vez que aparezca vuelva a avisar.
+        new_state["discount_alert"] = None
+
+    # --- Precio objetivo (comportamiento original) ---
+    target = False
+    if qualifying:
+        repeat = False
+        if prev.get("qualifying"):
+            same_item = (
+                prev.get("item_id") is not None
+                and prev.get("item_id") == result.get("item_id"))
+            prev_price = prev.get("price")
+            price_dropped = (
+                isinstance(prev_price, (int, float))
+                and price <= prev_price * (1 - REALERT_DROP))
+            new_branches = sorted(
+                set(result.get("branches") or [])
+                - set(prev.get("branches") or []))
+            if same_item and not price_dropped and not new_branches:
+                repeat = True
+            elif not same_item and prev.get("item_id") is None \
+                    and not price_dropped:
+                repeat = True
+        if repeat:
+            log(f"    [{source}] misma oferta ya avisada; sin alerta repetida")
+        else:
+            target = True
+
+    tags = []
+    if target:
+        tags.append("Precio objetivo")
+    if discount_line:
+        tags.append(f"Descuento -{discount_drop:.0f}%")
+    if historic_line:
+        tags.append("Mínimo histórico")
+
+    if not tags:
+        log(f"    [{source}] en stock a ${price:,.0f}; sin alerta "
+            f"(objetivo ${cfg['max_price']:,.0f}"
+            + (f", normal ~${normal:,.0f}" if normal else "")
+            + (f", mínimo ${new_state['min_price']:,.0f}"
+               if new_state["min_price"] is not None else "")
+            + ")")
+        return new_state, None
+
+    margin = (sell - price) if sell is not None else None
     hora = datetime.now(TZ_LOCAL).strftime("%d/%m %H:%M")
     lines = [
         f"🔔 ¡Stock! HS Cards — {STORE_LABELS[source]}",
+        f"🏷️ {' + '.join(tags)}",
         f"📦 {product['name']}",
         f"💲 ${price:,.0f} MXN",
     ]
+    if discount_line:
+        lines.append(discount_line)
+    if historic_line:
+        lines.append(historic_line)
     if result.get("branches"):
         lines.append(f"🏬 Pickup: {', '.join(result['branches'])}")
     if margin is not None:
         lines.append(f"💰 Margen estimado: ~${margin:,.0f} por pieza "
                      f"(venta ~${sell:,.0f})")
     lines.append(f"🕐 {hora} (hora Mexicali)")
+    if product.get("allow_preorder"):
+        lines.append("🗓️ Puede ser preventa: confirma fecha de entrega "
+                     "y vendedor antes de pagar")
+    if source == "amazon":
+        # Listados que parecen mexicanos a veces no envían a Mexicali
+        # al pagar (verificado 17-dic-2026); el bot no puede verificar
+        # envío sin la cuenta de Hugo.
+        lines.append("⚠️ Verifica que envíe a Mexicali antes de pagar")
     if result.get("link"):
         lines.append(f"🔗 {result['link']}")
-    new_state["last_alert"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    new_state["last_alert"] = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
     return new_state, "\n".join(lines)
 
 
@@ -914,7 +1058,36 @@ def save_state(path: str, state: dict) -> bool:
 EMPTY_SOURCE_STATE = {
     "in_stock": False, "qualifying": False, "price": None,
     "link": None, "item_id": None, "branches": [], "last_alert": None,
+    "min_price": None, "min_date": None, "discount_alert": None,
 }
+
+
+def rotation_slot(now: float | None = None) -> int:
+    """Grupo de rotación según la hora: cambia cada 5 minutos."""
+    ts = time.time() if now is None else now
+    return int(ts // 300) % ROTATION_GROUPS
+
+
+def select_products(products: list, slot: int,
+                    check_all: bool = False) -> list:
+    """Prioritarios siempre; secundarios rotan entre corridas.
+
+    Con el catálogo ampliado (~34 productos), revisar todo cada 5
+    minutos martillaría Amazon (captcha) y alargaría la corrida. Los
+    prioritarios (30th Celebration y los que más rotan) se revisan en
+    cada corrida; cada secundario se revisa cada ~10 minutos.
+    """
+    if check_all:
+        return list(products)
+    selected = []
+    for p in products:
+        if p.get("priority"):
+            selected.append(p)
+        else:
+            digest = hashlib.md5(p["key"].encode()).hexdigest()
+            if int(digest, 16) % ROTATION_GROUPS == slot:
+                selected.append(p)
+    return selected
 
 
 # ---------------------------------------------------------------------------
@@ -923,7 +1096,8 @@ EMPTY_SOURCE_STATE = {
 
 
 def self_test() -> int:
-    log("SELF-TEST v2: Walmart + Mercado Libre + Amazon (sin red)")
+    log("SELF-TEST: Walmart + Mercado Libre + Amazon + descuento/"
+        "mínimo histórico/rotación (sin red)")
 
     # --- Walmart: estructura real __NEXT_DATA__ observada dic-2026 ---
     fixture = (
@@ -961,7 +1135,7 @@ def self_test() -> int:
     # --- Filtro de títulos ---
     bundle = {
         "key": "bundle", "name": "Booster Bundle 30th Celebration (EN)",
-        "sell_price": 850,
+        "sell_price": 850, "normal_price": 950,
         "must_include": ["booster bundle"],
         "must_include_any": ["30th", "30 aniversario"],
     }
@@ -974,6 +1148,9 @@ def self_test() -> int:
     log("  filtro de títulos OK")
 
     # --- Mercado Libre: filtro de items de la API ---
+    # El filtro devuelve la publicación válida MÁS BARATA en stock,
+    # aunque pase el precio objetivo: decide() clasifica la alerta
+    # (objetivo / descuento / mínimo histórico) con ese precio.
     ml_cfg = {"query": "pokemon 30th booster bundle", "max_price": 500}
     ml_items = [
         {"id": "MLM1", "title": "Pokemon 30th Celebration Booster Bundle Ingles",
@@ -991,8 +1168,12 @@ def self_test() -> int:
     ]
     best = filter_ml_items(bundle, ml_cfg, ml_items)
     assert best and best["item_id"] == "MLM2" and best["price"] == 490, best
-    assert filter_ml_items(bundle, ml_cfg, ml_items[:1]) is None
-    log("  Mercado Libre filtro OK (elige $490, ignora reventa/español/sin stock)")
+    only_expensive = filter_ml_items(bundle, ml_cfg, ml_items[:1])
+    assert only_expensive and only_expensive["price"] == 1450, only_expensive
+    _, no_alert = decide(bundle, "mercadolibre", ml_cfg, only_expensive,
+                         dict(EMPTY_SOURCE_STATE))
+    assert no_alert is None, no_alert  # reventa cara: decide no alerta
+    log("  Mercado Libre filtro OK (más barata válida; reventa cara no alerta)")
 
     # --- Amazon: parseo de búsqueda + filtro ---
     amazon_html = """
@@ -1020,13 +1201,14 @@ def self_test() -> int:
     assert best_amz["link"] == "https://www.amazon.com.mx/dp/B0AAAAAAAA"
     log("  Amazon parse/filtro OK")
 
-    # --- decide(): alerta nueva, sin repetición, re-alerta por baja ---
+    # --- decide(): precio objetivo, sin repetición, re-alerta por baja ---
     cfg = {"max_price": 500}
     res = {"status": "in_stock", "price": 490, "link": "https://ejemplo/2",
            "item_id": "MLM2", "branches": [], "detail": ""}
     state1, alert1 = decide(bundle, "mercadolibre", cfg, res,
                             dict(EMPTY_SOURCE_STATE))
     assert alert1 and "$490" in alert1 and "Mercado Libre" in alert1, alert1
+    assert "Precio objetivo" in alert1, alert1
     state2, alert2 = decide(bundle, "mercadolibre", cfg, res, state1)
     assert alert2 is None, alert2
     res_drop = {**res, "price": 460}
@@ -1043,7 +1225,136 @@ def self_test() -> int:
     _, alert6 = decide(bundle, "mercadolibre", cfg, expensive,
                        dict(EMPTY_SOURCE_STATE))
     assert alert6 is None
-    log("  decide() OK: alerta, dedupe, baja de precio, bloqueo fail-safe")
+    log("  decide() precio objetivo OK: alerta, dedupe, baja, bloqueo fail-safe")
+
+    # --- Descuento: dispara arriba del objetivo; dedupe y re-alerta ---
+    disc_product = {
+        "key": "disc", "name": "Producto Descuento (EN)",
+        "sell_price": 900, "normal_price": 1000, "must_include": ["x"],
+    }
+    dcfg = {"max_price": 500}
+
+    def res_at(price, item="D1"):
+        return {"status": "in_stock", "price": price,
+                "link": "https://ejemplo/d", "item_id": item,
+                "branches": [], "detail": ""}
+
+    # Primera observación a precio normal: siembra mínimo, sin alerta.
+    ds1, da1 = decide(disc_product, "amazon", dcfg, res_at(1000),
+                      dict(EMPTY_SOURCE_STATE))
+    assert da1 is None and ds1["min_price"] == 1000, (da1, ds1)
+    # Baja a $800 (-20% vs normal, <= sell_price, arriba del objetivo
+    # $500): alerta de descuento; también rompe el mínimo, así que va
+    # UN solo mensaje combinado.
+    ds2, da2 = decide(disc_product, "amazon", dcfg, res_at(800), ds1)
+    assert da2 and "Descuento" in da2 and "Mínimo histórico" in da2, da2
+    assert da2.count("🔔") == 1, da2
+    assert "https://ejemplo/d" in da2, da2
+    assert "Verifica que envíe a Mexicali" in da2, da2  # alerta Amazon
+    assert "Verifica que envíe a Mexicali" not in alert1, alert1  # ML no
+    # Dedupe: mismo artículo y precio no repite.
+    ds3, da3 = decide(disc_product, "amazon", dcfg, res_at(800), ds2)
+    assert da3 is None, da3
+    # Baja otro 5% ($760 = $800 * 0.95): re-alerta.
+    ds4, da4 = decide(disc_product, "amazon", dcfg, res_at(760), ds3)
+    assert da4 and "Descuento" in da4, da4
+    # El precio vuelve a la normalidad: se limpia la deduplicación y
+    # cuando baja otra vez, vuelve a avisar.
+    ds5, da5 = decide(disc_product, "amazon", dcfg, res_at(1000), ds4)
+    assert da5 is None and ds5["discount_alert"] is None, (da5, ds5)
+    _, da6 = decide(disc_product, "amazon", dcfg, res_at(800), ds5)
+    assert da6 and "Descuento" in da6, da6
+    log("  descuento OK: dispara, combinado, dedupe, re-alerta 5%, regreso")
+
+    # --- Techo sell_price: "descuento" de reventa inflada no alerta ---
+    inflated = {**disc_product, "normal_price": 2000}
+    _, ia1 = decide(inflated, "mercadolibre", dcfg, res_at(1600, "I1"),
+                    dict(EMPTY_SOURCE_STATE))
+    assert ia1 is None, ia1  # -20% vs normal pero $1,600 > venta $900
+    log("  techo sell_price OK: listado inflado que baja no alerta")
+
+    # Piso de margen: descuento con margen flaco (<$80) no alerta.
+    thin = {**disc_product, "sell_price": 850}
+    thin_prev = {**EMPTY_SOURCE_STATE, "min_price": 700,
+                 "min_date": "2026-12-01"}
+    _, ta1 = decide(thin, "amazon", dcfg, res_at(800, "T1"), thin_prev)
+    assert ta1 is None, ta1  # -20% vs normal pero margen de solo $50
+    log("  piso de margen OK: descuento con margen flaco no alerta")
+
+    # Preventa: solo productos pre-lanzamiento la aceptan en el título.
+    ff = {"key": "ff", "name": "Flowing Fists Booster Bundle (EN)",
+          "sell_price": 725, "normal_price": 700,
+          "must_include": ["flowing fists", "booster bundle"],
+          "allow_preorder": True}
+    assert title_matches(
+        ff, "Preventa Pokemon Mega Evolution Flowing Fists Booster Bundle Ingles")
+    assert not title_matches(
+        {k: v for k, v in ff.items() if k != "allow_preorder"},
+        "Preventa Pokemon Mega Evolution Flowing Fists Booster Bundle Ingles")
+    _, fa1 = decide(ff, "amazon", {"max_price": 589}, res_at(589, "FF1"),
+                    dict(EMPTY_SOURCE_STATE))
+    assert fa1 and "Precio objetivo" in fa1 and "preventa" in fa1, fa1
+    log("  preventa OK: solo pre-lanzamientos, con aviso en la alerta")
+
+    # --- Mínimo histórico aislado (sin descuento ni objetivo) ---
+    hist_product = {**disc_product, "normal_price": 750}  # umbral desc. $637
+    hs1, ha1 = decide(hist_product, "amazon", dcfg, res_at(700, "H1"),
+                      dict(EMPTY_SOURCE_STATE))
+    assert ha1 is None and hs1["min_price"] == 700, (ha1, hs1)  # siembra
+    assert hs1["min_date"], hs1
+    hs2, ha2 = decide(hist_product, "amazon", dcfg, res_at(650, "H1"), hs1)
+    assert ha2 and "🏷️ Mínimo histórico" in ha2, ha2
+    assert "Descuento -" not in ha2 and "Precio objetivo" not in ha2, ha2
+    assert "$700" in ha2, ha2  # incluye el mínimo anterior
+    hs3, ha3 = decide(hist_product, "amazon", dcfg, res_at(650, "H1"), hs2)
+    assert ha3 is None, ha3  # mismo precio no rompe el mínimo
+    hs4, ha4 = decide(hist_product, "amazon", dcfg, res_at(645, "H1"), hs3)
+    assert ha4 is None and hs4["min_price"] == 645, (ha4, hs4)  # <2%: actualiza sin avisar
+    # Sin stock no se observa precio ni se pierde el historial.
+    oos = {"status": "out_of_stock", "price": 100, "link": None,
+           "item_id": None, "branches": [], "detail": ""}
+    hs5, ha5 = decide(hist_product, "amazon", dcfg, oos, hs4)
+    assert ha5 is None and hs5["min_price"] == 645, (ha5, hs5)
+    log("  mínimo histórico OK: siembra silenciosa, ruptura, dedupe, sin stock")
+
+    # --- Compatibilidad: state.json viejo sin historial ---
+    old_prev = {"in_stock": True, "qualifying": False, "price": 900,
+                "link": "https://ejemplo/old", "item_id": "OLD1",
+                "branches": [], "last_alert": None}
+    os1, oa1 = decide(disc_product, "amazon", dcfg, res_at(800, "OLD1"),
+                      old_prev)
+    assert oa1 and "Descuento" in oa1, oa1
+    assert os1["min_price"] == 800 and os1["min_date"], os1
+    # Producto sin normal_price (products.json viejo): no rompe, sin descuento.
+    legacy = {"key": "legacy", "name": "Legacy (EN)", "sell_price": 850,
+              "must_include": ["x"]}
+    _, la1 = decide(legacy, "amazon", dcfg, res_at(800, "L1"),
+                    dict(EMPTY_SOURCE_STATE))
+    assert la1 is None, la1
+    # load_state con formato viejo en disco.
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                     encoding="utf-8") as fh:
+        json.dump({"version": 2, "products": {"bundle": {"sources": {
+            "amazon": old_prev}}}}, fh)
+        tmp_state = fh.name
+    try:
+        loaded = load_state(tmp_state)
+        assert loaded["products"]["bundle"]["sources"]["amazon"]["price"] == 900
+    finally:
+        os.unlink(tmp_state)
+    log("  compatibilidad OK: estado viejo y producto sin normal_price")
+
+    # --- Rotación de secundarios ---
+    catalog = [{"key": f"p{i}", "priority": i < 3} for i in range(13)]
+    slot0 = select_products(catalog, 0)
+    slot1 = select_products(catalog, 1)
+    keys0 = {p["key"] for p in slot0}
+    keys1 = {p["key"] for p in slot1}
+    assert {"p0", "p1", "p2"} <= keys0 and {"p0", "p1", "p2"} <= keys1
+    assert keys0 | keys1 == {p["key"] for p in catalog}
+    assert len(select_products(catalog, 0, check_all=True)) == 13
+    log("  rotación OK: prioritarios siempre, secundarios se reparten")
 
     # --- Regla 'lt' ---
     assert price_qualifies(306, "lt", 306) is False
@@ -1072,13 +1383,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="prueba la lógica con datos simulados (sin red)")
     parser.add_argument("--source", choices=["walmart", "mercadolibre", "amazon"],
                         help="revisar solo una fuente")
+    parser.add_argument("--all", action="store_true",
+                        help="revisar todo el catálogo sin rotación")
     args = parser.parse_args(argv)
 
     if args.self_test:
         return self_test()
 
     load_dotenv()
-    products = load_products(args.products)
+    all_products = load_products(args.products)
+    products = select_products(all_products, rotation_slot(),
+                               check_all=args.all)
+    log(f"Catálogo: {len(all_products)} productos; esta corrida revisa "
+        f"{len(products)} (prioritarios + rotación de secundarios)")
     state = load_state(args.state)
     ml_client = MercadoLibre()
     amazon_client = AmazonMX()
@@ -1124,7 +1441,7 @@ def main(argv: list[str] | None = None) -> int:
         for alert in alerts:
             send_telegram(alert, dry_run=args.dry_run)
     else:
-        log("Sin ofertas nuevas que cumplan los objetivos. Sin alertas.")
+        log("Sin ofertas nuevas (objetivo/descuento/mínimo). Sin alertas.")
 
     changed = save_state(args.state, state)
     log(f"Estado guardado en {args.state} (cambió: {changed})")
