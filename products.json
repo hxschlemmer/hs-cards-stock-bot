@@ -1,0 +1,322 @@
+{
+  "_comentario": "ESTE es el único archivo que necesitas editar. Por producto: sell_price = precio al que vendes (para calcular margen), must_include = palabras que el título de Mercado Libre/Amazon DEBE traer, must_include_any = al menos una de estas, exclude = palabras extra que descartan la publicación. Por fuente: max_price = precio objetivo máximo que dispara alerta (rule 'lte' = menor o igual, 'lt' = estrictamente menor). Si una fuente no te interesa para un producto, borra su bloque.",
+  "products": [
+    {
+      "key": "bundle",
+      "must_include": [
+        "booster bundle"
+      ],
+      "must_include_any": [
+        "30th",
+        "30 aniversario"
+      ],
+      "name": "Booster Bundle 30th Celebration (EN)",
+      "sell_price": 850,
+      "sources": {
+        "amazon": {
+          "max_price": 500,
+          "query": "pokemon tcg 30th celebration booster bundle ingles"
+        },
+        "mercadolibre": {
+          "max_price": 500,
+          "query": "pokemon tcg 30th celebration booster bundle ingles"
+        },
+        "walmart": {
+          "max_price": 473,
+          "rule": "lte",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-30th-celebration-booster-bundle-6-pack-en-ingles/00019621415884",
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-30th-celebration-booster-bundle-en-ingles/00019621415862"
+          ]
+        }
+      }
+    },
+    {
+      "key": "binder",
+      "must_include": [
+        "binder"
+      ],
+      "must_include_any": [
+        "30th",
+        "30 aniversario"
+      ],
+      "name": "Binder Collection 30th Celebration (EN)",
+      "sell_price": 950,
+      "sources": {
+        "amazon": {
+          "max_price": 600,
+          "query": "pokemon tcg 30th celebration binder collection ingles"
+        },
+        "mercadolibre": {
+          "max_price": 600,
+          "query": "pokemon tcg 30th celebration binder collection ingles"
+        },
+        "walmart": {
+          "max_price": 553,
+          "rule": "lte",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-30th-celebration-binder-collection-en-ingles/00019621415867"
+          ]
+        }
+      }
+    },
+    {
+      "key": "mini_tin",
+      "must_include": [
+        "mini tin"
+      ],
+      "must_include_any": [
+        "30th",
+        "30 aniversario"
+      ],
+      "name": "Mini Tin 30th Celebration (EN)",
+      "sell_price": 420,
+      "sources": {
+        "amazon": {
+          "max_price": 250,
+          "query": "pokemon tcg 30th celebration mini tin ingles"
+        },
+        "mercadolibre": {
+          "max_price": 250,
+          "query": "pokemon tcg 30th celebration mini tin ingles"
+        },
+        "walmart": {
+          "max_price": 204,
+          "note": "ID de producto observado en revisiones de dic-2026; la URL corta /ip/<id> redirige a la página del producto.",
+          "rule": "lte",
+          "urls": [
+            "https://www.walmart.com.mx/ip/00019621415908"
+          ]
+        }
+      }
+    },
+    {
+      "key": "tin_30th_sylveon_greninja",
+      "name": "Tin 30th Celebration Sylveon ex / Greninja ex (EN)",
+      "sell_price": 800,
+      "must_include": [
+        "tin"
+      ],
+      "must_include_any": [
+        "sylveon",
+        "greninja"
+      ],
+      "exclude": [
+        "mini tin"
+      ],
+      "note": "Hugo lo vio en $489 en Amazon EE. UU. vía The GeekChronicles, pero no envía a Mexicali. Por eso este bot SOLO vigila amazon.com.mx y Mercado Libre México: nada de amazon.com.",
+      "sources": {
+        "mercadolibre": {
+          "query": "pokemon tcg 30th celebration tin sylveon greninja ingles",
+          "max_price": 550
+        },
+        "amazon": {
+          "query": "pokemon tcg 30th celebration tin sylveon greninja",
+          "max_price": 550
+        }
+      }
+    },
+    {
+      "exclude": [
+        "solo figura",
+        "figura sola"
+      ],
+      "key": "mew_figure",
+      "must_include": [
+        "mew"
+      ],
+      "must_include_any": [
+        "figure collection",
+        "30th",
+        "30 aniversario"
+      ],
+      "name": "Figure Collection Mew 30th Celebration (EN)",
+      "sell_price": 1100,
+      "sources": {
+        "amazon": {
+          "max_price": 700,
+          "query": "pokemon tcg 30th celebration figure collection mew"
+        },
+        "mercadolibre": {
+          "max_price": 700,
+          "query": "pokemon tcg 30th celebration figure collection mew ingles"
+        }
+      }
+    },
+    {
+      "key": "etb_30th",
+      "must_include": [
+        "elite trainer"
+      ],
+      "must_include_any": [
+        "30th",
+        "30 aniversario"
+      ],
+      "name": "Elite Trainer Box 30th Celebration (EN)",
+      "sell_price": 1950,
+      "sources": {
+        "amazon": {
+          "max_price": 1250,
+          "query": "pokemon tcg 30th celebration elite trainer box ingles"
+        },
+        "mercadolibre": {
+          "max_price": 1250,
+          "query": "pokemon tcg 30th celebration elite trainer box ingles"
+        }
+      }
+    },
+    {
+      "key": "fp_s2",
+      "must_include": [
+        "first partner"
+      ],
+      "must_include_any": [
+        "s2",
+        "serie 2"
+      ],
+      "name": "First Partner Illustration Collection 2026 S2 (EN)",
+      "sell_price": 550,
+      "sources": {
+        "amazon": {
+          "max_price": 300,
+          "query": "pokemon tcg first partner illustration collection s2 ingles"
+        },
+        "mercadolibre": {
+          "max_price": 300,
+          "query": "pokemon tcg first partner illustration collection s2 ingles"
+        },
+        "walmart": {
+          "max_price": 306,
+          "note": "Solo alerta si BAJA de $306: a precio directo no conviene, es producto lento.",
+          "rule": "lt",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-first-partner-illustration-collection-2026-s2-en-ingles/00019621415597"
+          ]
+        }
+      }
+    },
+    {
+      "key": "fp_s3",
+      "must_include": [
+        "first partner"
+      ],
+      "must_include_any": [
+        "s3",
+        "serie 3"
+      ],
+      "name": "First Partner Illustration Collection 2026 S3 (EN)",
+      "sell_price": 550,
+      "sources": {
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg first partner illustration collection s3 ingles"
+        },
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg first partner illustration collection s3 ingles"
+        },
+        "walmart": {
+          "max_price": 329,
+          "rule": "lt",
+          "urls": [
+            "https://www.bodegaaurrera.com.mx/ip/Cartas-Coleccionables-Pokemon-TCG-First-Partner-Illustration-Collection-2026-S3-en-Ingles/00019621415721"
+          ]
+        }
+      }
+    },
+    {
+      "key": "pitch_black_etb",
+      "must_include": [
+        "pitch black",
+        "elite trainer"
+      ],
+      "name": "Mega Evolution Pitch Black Elite Trainer Box (EN)",
+      "sell_price": 1300,
+      "sources": {
+        "amazon": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution pitch black elite trainer box ingles"
+        },
+        "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution pitch black elite trainer box ingles"
+        },
+        "walmart": {
+          "max_price": 1079,
+          "rule": "lte",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-mega-evolution-pitch-black-elite-trainer-box-en-ingles/00019621415742"
+          ]
+        }
+      }
+    },
+    {
+      "key": "pitch_black_blister",
+      "must_include": [
+        "pitch black"
+      ],
+      "must_include_any": [
+        "blister",
+        "3 pack",
+        "3-pack"
+      ],
+      "name": "Mega Evolution Pitch Black 3-Pack Blister (EN)",
+      "sell_price": 450,
+      "sources": {
+        "amazon": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution pitch black 3 pack blister ingles"
+        },
+        "mercadolibre": {
+          "max_price": 320,
+          "query": "pokemon tcg mega evolution pitch black 3 pack blister ingles"
+        },
+        "walmart": {
+          "max_price": 297,
+          "rule": "lte",
+          "urls": [
+            "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-mega-evolution-pitch-black-3-pack-blister-en-ingles/00019621415747"
+          ]
+        }
+      }
+    },
+    {
+      "key": "flowing_fists_bundle",
+      "must_include": [
+        "flowing fists",
+        "booster bundle"
+      ],
+      "name": "Mega Evolution Flowing Fists Booster Bundle (EN) — sale 6 feb 2027",
+      "sell_price": 850,
+      "sources": {
+        "amazon": {
+          "max_price": 500,
+          "query": "pokemon tcg mega evolution flowing fists booster bundle ingles"
+        },
+        "mercadolibre": {
+          "max_price": 500,
+          "query": "pokemon tcg mega evolution flowing fists booster bundle ingles"
+        }
+      }
+    },
+    {
+      "key": "flowing_fists_etb",
+      "must_include": [
+        "flowing fists",
+        "elite trainer"
+      ],
+      "name": "Mega Evolution Flowing Fists Elite Trainer Box (EN) — sale 6 feb 2027",
+      "sell_price": 1400,
+      "sources": {
+        "amazon": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution flowing fists elite trainer box ingles"
+        },
+        "mercadolibre": {
+          "max_price": 1100,
+          "query": "pokemon tcg mega evolution flowing fists elite trainer box ingles"
+        }
+      }
+    }
+  ]
+}

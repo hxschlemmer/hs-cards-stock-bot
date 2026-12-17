@@ -1,0 +1,1135 @@
+#!/usr/bin/env python3
+"""HS Cards — bot de alertas de stock Pokémon TCG (Walmart + Mercado Libre + Amazon).
+
+Revisa cada 5 minutos (GitHub Actions) si aparece producto sellado en
+inglés a precio de tienda (o cerca) en tres fuentes, y avisa por
+Telegram solo cuando aparece una oferta NUEVA que cumple el precio
+objetivo configurado en products.json:
+
+- Walmart México: páginas de producto (pickup en Mexicali). Limitación
+  conocida: a veces devuelve el muro anti-bots "Verifica tu identidad".
+- Mercado Libre México: API oficial de búsqueda. Desde 2026 la API
+  exige token: sin ML_CLIENT_ID/ML_CLIENT_SECRET (app gratuita de
+  developers.mercadolibre.com.mx) esta fuente se reporta bloqueada y
+  no alerta. Con credenciales, el token se pide solo en cada corrida.
+- Amazon México: lectura pública de resultados de búsqueda con sesión
+  normal de navegador, espaciada. Si Amazon devuelve captcha/bloqueo,
+  se registra y se sigue; nunca se intenta evadir el captcha.
+
+Diseño a prueba de errores (fail-safe):
+- Si una fuente bloquea o falla, se registra BLOCKED/ERROR, no se manda
+  alerta y NO se borra el estado conocido de esa fuente.
+- Solo alerta con señal clara de stock + precio que cumple el objetivo,
+  y solo una vez por oferta: si sigue en stock no repite. Vuelve a
+  avisar si aparece otra publicación distinta o el precio baja ≥5%.
+
+Uso:
+    python3 check_stock.py [--dry-run] [--self-test]
+    python3 check_stock.py --source walmart|mercadolibre|amazon
+    python3 check_stock.py --products products.json --state state.json
+
+Variables de entorno (GitHub Secrets o .env local, NUNCA en el código):
+    TELEGRAM_BOT_TOKEN : token del bot de @BotFather
+    TELEGRAM_CHAT_ID   : chat id que recibe las alertas
+    ML_CLIENT_ID       : (opcional) app de Mercado Libre Developers
+    ML_CLIENT_SECRET   : (opcional) secreto de esa app
+    HS_DEBUG=1         : imprime fragmentos de respuesta para depurar
+"""
+
+from __future__ import annotations
+
+import argparse
+import html as html_lib
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+from datetime import datetime, timezone
+
+import requests
+
+try:
+    from zoneinfo import ZoneInfo
+
+    TZ_LOCAL = ZoneInfo("America/Tijuana")
+except Exception:  # pragma: no cover
+    TZ_LOCAL = timezone.utc
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_PRODUCTS_FILE = os.path.join(BASE_DIR, "products.json")
+DEFAULT_STATE_FILE = os.path.join(BASE_DIR, "state.json")
+
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
+)
+
+BRANCHES = [
+    "Plaza San Pedro",
+    "Novena",
+    "Nuevo Mexicali",
+    "SC Mexicali",
+    "Galerías del Valle",
+    "Galerias del Valle",
+]
+
+WALMART_BLOCK_MARKERS = [
+    "Verifica tu identidad",
+    "Bot Protection Page",
+    "Mantén presionado el botón",
+    "no eres un robot",
+    "/blocked?",
+    "launchScript",
+]
+
+AMAZON_BLOCK_MARKERS = [
+    "validatecaptcha",
+    "escribe los caracteres que ves",
+    "type the characters you see",
+    "robot check",
+    "algo falló",
+    "algo fallo",
+]
+
+# Términos que descartan una publicación de ML/Amazon aunque el precio
+# cumpla: otro idioma, preventas, producto incompleto, lotes, etc.
+GLOBAL_EXCLUDE = [
+    "español", "espanol", "japonés", "japones", "chino", "coreano",
+    "preventa", "pre-venta", "apartado", "preventas",
+    "caja vacia", "caja vacía", "solo caja", "sin sobres",
+    "sobre suelto", "sobre individual", "1 sobre", "un sobre",
+    "display", "lote", "reempacado", "abierto", "usado",
+]
+
+TELEGRAM_API = "https://api.telegram.org/bot{token}/sendMessage"
+ML_API = "https://api.mercadolibre.com"
+ML_SITE = "MLM"  # México
+
+STORE_LABELS = {
+    "walmart": "Walmart México",
+    "mercadolibre": "Mercado Libre",
+    "amazon": "Amazon México",
+}
+
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+
+
+def log(msg: str) -> None:
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    print(f"[{now}] {msg}", flush=True)
+
+
+def norm(text: str) -> str:
+    """Minúsculas sin acentos, para comparar títulos y sucursales."""
+    text = unicodedata.normalize("NFKD", text or "")
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return text.lower()
+
+
+def load_dotenv() -> None:
+    """Carga .env local si existe (para correrlo en la laptop).
+
+    No sobrescribe variables ya definidas. El .env está en .gitignore:
+    nunca se sube al repo.
+    """
+    path = os.path.join(BASE_DIR, ".env")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                key, value = key.strip(), value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError as exc:
+        log(f"WARN: no se pudo leer .env ({exc})")
+
+
+def title_matches(product: dict, title: str) -> bool:
+    """¿El título de la publicación corresponde al producto buscado?"""
+    t = norm(title)
+    for term in product.get("must_include", []):
+        if norm(term) not in t:
+            return False
+    any_terms = product.get("must_include_any", [])
+    if any_terms and not any(norm(term) in t for term in any_terms):
+        return False
+    excludes = GLOBAL_EXCLUDE + product.get("exclude", [])
+    for term in excludes:
+        if norm(term) in t:
+            return False
+    return True
+
+
+def price_qualifies(max_price: float, rule: str, price: float | None) -> bool:
+    if price is None:
+        return False
+    if rule == "lt":
+        return price < max_price
+    return price <= max_price
+
+
+def _clean_price(value) -> float | None:
+    """Convierte un valor a precio en MXN, o None si no parece precio."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        price = float(value)
+    elif isinstance(value, str):
+        cleaned = re.sub(r"[^0-9.]", "", value.replace(",", ""))
+        if not cleaned:
+            return None
+        try:
+            price = float(cleaned)
+        except ValueError:
+            return None
+    else:
+        return None
+    if 50 <= price <= 20_000:
+        return price
+    return None
+
+
+def base_headers() -> dict:
+    return {
+        "User-Agent": USER_AGENT,
+        "Accept": (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            "image/avif,image/webp,*/*;q=0.8"
+        ),
+        "Accept-Language": "es-MX,es;q=0.9,en;q=0.8",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Fuente: Walmart México (página de producto)
+# ---------------------------------------------------------------------------
+
+
+def walmart_is_blocked(html: str) -> bool:
+    if not html:
+        return True
+    if "<title>Verifica tu identidad</title>" in html:
+        return True
+    hits = sum(1 for m in WALMART_BLOCK_MARKERS if m in html)
+    return hits >= 1 and "walmart" in html.lower() and len(html) < 100_000
+
+
+def fetch_html(url: str, timeout: int = 20, retries: int = 1) -> tuple[str, str]:
+    """Devuelve (status, html). status: "ok" | "blocked" | "error"."""
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            resp = requests.get(url, headers=base_headers(), timeout=timeout)
+            html = resp.text or ""
+            if resp.status_code in (403, 429, 503) or walmart_is_blocked(html):
+                return "blocked", html
+            if resp.status_code != 200:
+                last_exc = RuntimeError(f"HTTP {resp.status_code}")
+                time.sleep(2 * (attempt + 1))
+                continue
+            return "ok", html
+        except requests.RequestException as exc:
+            last_exc = exc
+            time.sleep(2 * (attempt + 1))
+    log(f"    fetch falló tras {retries + 1} intentos: {last_exc}")
+    return "error", ""
+
+
+def extract_next_data(html: str):
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.DOTALL)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(1))
+    except json.JSONDecodeError:
+        return None
+
+
+def extract_json_ld(html: str) -> list:
+    out = []
+    for m in re.finditer(
+        r'<script type="application/ld\+json"[^>]*>(.*?)</script>', html, re.DOTALL
+    ):
+        try:
+            data = json.loads(m.group(1))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            out.append(data)
+        elif isinstance(data, list):
+            out.extend(d for d in data if isinstance(d, dict))
+    return out
+
+
+def walk(obj, path=()):
+    if isinstance(obj, dict):
+        for key, val in obj.items():
+            yield from walk(val, path + (str(key),))
+    elif isinstance(obj, list):
+        for i, val in enumerate(obj):
+            yield from walk(val, path + (i,))
+    else:
+        yield path, obj
+
+
+PRICE_KEYS = {"price", "saleprice", "currentprice", "displayprice", "offerprice"}
+AVAIL_TRUE = {"in_stock", "instock", "available", "in stock", "disponible", True}
+AVAIL_FALSE = {
+    "out_of_stock", "outofstock", "out of stock", "unavailable",
+    "agotado", "sin stock", "no disponible", False,
+}
+
+
+def _product_node(data: dict) -> dict | None:
+    try:
+        node = data["props"]["pageProps"]["initialData"]["data"]["product"]
+        return node if isinstance(node, dict) else None
+    except (KeyError, TypeError):
+        return None
+
+
+def _get_path(node, *keys):
+    cur = node
+    for key in keys:
+        if not isinstance(cur, dict) or key not in cur:
+            return None
+        cur = cur[key]
+    return cur
+
+
+def parse_next_data(data: dict) -> dict:
+    """Lee precio, disponibilidad y pickup del JSON de __NEXT_DATA__."""
+    product = _product_node(data)
+    search_root = product if product is not None else data
+    leaves = list(walk(search_root))
+    text_norm = norm(json.dumps(search_root, ensure_ascii=False))
+
+    price = None
+    if product is not None:
+        price = _clean_price(_get_path(product, "priceInfo", "currentPrice", "price"))
+    if price is None:
+        for path, val in leaves:
+            if not path or norm(str(path[-1])) not in PRICE_KEYS:
+                continue
+            if any("secondary" in norm(str(p)) for p in path):
+                continue
+            price = _clean_price(val)
+            if price is not None:
+                break
+
+    in_stock: bool | None = None
+    if product is not None:
+        raw = product.get("availabilityStatus")
+        if isinstance(raw, str):
+            v = norm(raw)
+            if v in AVAIL_TRUE or "instock" in v:
+                in_stock = True
+            elif v in AVAIL_FALSE or "outofstock" in v:
+                in_stock = False
+    if in_stock is None:
+        avail_values: list[bool] = []
+        for path, val in leaves:
+            key = norm(str(path[-1])) if path else ""
+            if any("store" in norm(str(p)) for p in path[:-1]):
+                continue
+            if key in {"availability", "availabilitystatus", "stockstatus",
+                       "instock", "isavailable", "available"}:
+                if isinstance(val, str):
+                    v_norm = norm(val)
+                    if v_norm in AVAIL_TRUE or "instock" in v_norm:
+                        avail_values.append(True)
+                    elif v_norm in AVAIL_FALSE or "outofstock" in v_norm:
+                        avail_values.append(False)
+                elif isinstance(val, bool):
+                    avail_values.append(val)
+        if True in avail_values:
+            in_stock = True
+        elif False in avail_values:
+            in_stock = False
+
+    pickup_store: str | None = None
+    if product is not None:
+        labels = product.get("fulfillmentLabel")
+        if isinstance(labels, list):
+            for label in labels:
+                if isinstance(label, dict):
+                    loc = label.get("locationText")
+                    if isinstance(loc, str) and loc.strip():
+                        pickup_store = loc.strip()
+                        break
+
+    branches = []
+    candidates = [pickup_store] if pickup_store else []
+    for branch in BRANCHES:
+        if norm(branch) in text_norm:
+            candidates.append(branch)
+    for cand in candidates:
+        c_norm = norm(cand)
+        for branch in BRANCHES:
+            if norm(branch) in c_norm or c_norm in norm(branch):
+                canon = "Galerías del Valle" if "galer" in norm(branch) else branch
+                if canon not in branches:
+                    branches.append(canon)
+
+    seller = product.get("sellerName") if product is not None else None
+
+    if price is None and in_stock is None:
+        return {"status": "unknown", "price": None, "branches": [],
+                "detail": "NEXT_DATA sin precio ni disponibilidad reconocibles"}
+    if in_stock is True:
+        return {"status": "in_stock", "price": price, "branches": branches,
+                "detail": "NEXT_DATA: IN_STOCK"
+                + (f", pickup {pickup_store}" if pickup_store else "")
+                + (f", vendedor {seller}" if seller else "")}
+    if in_stock is False:
+        return {"status": "out_of_stock", "price": price, "branches": [],
+                "detail": "NEXT_DATA: sin stock"}
+    return {"status": "unknown", "price": price, "branches": branches,
+            "detail": "NEXT_DATA: hay precio pero disponibilidad no clara"}
+
+
+def parse_json_ld(blocks: list) -> dict:
+    for block in blocks:
+        if str(block.get("@type", "")).lower() != "product":
+            continue
+        offers = block.get("offers")
+        if isinstance(offers, dict):
+            offers = [offers]
+        if not isinstance(offers, list):
+            continue
+        for offer in offers:
+            if not isinstance(offer, dict):
+                continue
+            price = _clean_price(offer.get("price"))
+            avail = str(offer.get("availability", ""))
+            if "InStock" in avail:
+                return {"status": "in_stock", "price": price, "branches": [],
+                        "detail": "JSON-LD: InStock (sin detalle de sucursal)"}
+            if "OutOfStock" in avail:
+                return {"status": "out_of_stock", "price": price, "branches": [],
+                        "detail": "JSON-LD: OutOfStock"}
+    return {"status": "unknown", "price": None, "branches": [],
+            "detail": "JSON-LD sin oferta reconocible"}
+
+
+def parse_walmart_page(html: str) -> dict:
+    if walmart_is_blocked(html):
+        return {"status": "blocked", "price": None, "branches": [],
+                "detail": "Walmart devolvió la página anti-bots"}
+    data = extract_next_data(html)
+    if data is not None:
+        result = parse_next_data(data)
+        if result["status"] != "unknown":
+            return result
+    result = parse_json_ld(extract_json_ld(html))
+    if result["status"] != "unknown":
+        return result
+    return {"status": "unknown", "price": None, "branches": [],
+            "detail": "Estructura de página no reconocida"}
+
+
+def check_walmart(product: dict, cfg: dict) -> dict:
+    """Devuelve resultado normalizado de la fuente Walmart.
+
+    {status, price, link, item_id, branches, detail}
+    status: in_stock | out_of_stock | blocked | error | unknown
+    """
+    urls = [u for u in cfg.get("urls", []) if isinstance(u, str) and u.startswith("http")]
+    if not urls:
+        return {"status": "unknown", "price": None, "link": None,
+                "item_id": None, "branches": [], "detail": "sin URLs válidas"}
+    last = None
+    for url in urls:
+        status, html = fetch_html(url)
+        log(f"    walmart {url} -> {status}")
+        if os.environ.get("HS_DEBUG") == "1" and html:
+            log(f"    HTML (primeros 500 caracteres): {html[:500]!r}")
+        if status == "ok":
+            result = parse_walmart_page(html)
+            log(f"    parse: {result['status']} precio={result['price']} "
+                f"sucursales={result['branches']} ({result['detail']})")
+            result.update({"link": url, "item_id": url})
+            return result
+        last = {"status": status, "price": None, "link": url,
+                "item_id": url, "branches": [], "detail": f"fetch {status}"}
+    return last
+
+
+# ---------------------------------------------------------------------------
+# Fuente: Mercado Libre México (API oficial de búsqueda)
+# ---------------------------------------------------------------------------
+
+
+class MercadoLibre:
+    """Cliente mínimo de la API oficial de ML.
+
+    La búsqueda pública sin token devuelve 403 desde 2026 (verificado
+    17-dic-2026). Con una app gratuita de developers.mercadolibre.com.mx
+    (ML_CLIENT_ID + ML_CLIENT_SECRET como secrets) se pide un token de
+    aplicación (client_credentials) en cada corrida y la búsqueda
+    funciona por la vía oficial. Sin credenciales: fuente bloqueada,
+    sin alertas y sin tocar estado.
+    """
+
+    def __init__(self) -> None:
+        self.client_id = os.environ.get("ML_CLIENT_ID", "").strip()
+        self.client_secret = os.environ.get("ML_CLIENT_SECRET", "").strip()
+        self.token = os.environ.get("ML_ACCESS_TOKEN", "").strip() or None
+        self._token_tried = False
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.token or (self.client_id and self.client_secret))
+
+    def _ensure_token(self) -> bool:
+        if self.token:
+            return True
+        if self._token_tried or not (self.client_id and self.client_secret):
+            return False
+        self._token_tried = True
+        try:
+            resp = requests.post(
+                f"{ML_API}/oauth/token",
+                data={
+                    "grant_type": "client_credentials",
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                },
+                headers={"Accept": "application/json"},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                self.token = resp.json().get("access_token")
+                if self.token:
+                    log("    mercadolibre: token de aplicación obtenido")
+                    return True
+            log(f"    mercadolibre: no se pudo obtener token "
+                f"(HTTP {resp.status_code}): {resp.text[:200]}")
+        except requests.RequestException as exc:
+            log(f"    mercadolibre: error pidiendo token: {exc}")
+        return False
+
+    def search(self, query: str, limit: int = 30) -> tuple[str, list]:
+        """Devuelve (status, items). status: ok | blocked | error."""
+        if not self._ensure_token():
+            return "blocked", []
+        try:
+            resp = requests.get(
+                f"{ML_API}/sites/{ML_SITE}/search",
+                params={"q": query, "limit": limit, "sort": "price_asc"},
+                headers={
+                    "Authorization": f"Bearer {self.token}",
+                    "Accept": "application/json",
+                    "User-Agent": USER_AGENT,
+                },
+                timeout=20,
+            )
+        except requests.RequestException as exc:
+            log(f"    mercadolibre: error de red: {exc}")
+            return "error", []
+        if resp.status_code in (401, 403, 429):
+            log(f"    mercadolibre: HTTP {resp.status_code} "
+                f"(token inválido o límite): {resp.text[:200]}")
+            return "blocked", []
+        if resp.status_code != 200:
+            log(f"    mercadolibre: HTTP {resp.status_code}: {resp.text[:200]}")
+            return "error", []
+        try:
+            return "ok", resp.json().get("results", []) or []
+        except ValueError:
+            return "error", []
+
+
+def filter_ml_items(product: dict, cfg: dict, items: list) -> dict | None:
+    """Mejor publicación de ML que cumple título, stock y precio objetivo."""
+    max_price = cfg["max_price"]
+    rule = cfg.get("rule", "lte")
+    best = None
+    for item in items:
+        title = item.get("title") or ""
+        if not title_matches(product, title):
+            continue
+        if item.get("condition") not in (None, "new"):
+            continue
+        if item.get("currency_id") not in (None, "MXN"):
+            continue
+        qty = item.get("available_quantity")
+        if isinstance(qty, (int, float)) and qty <= 0:
+            continue
+        price = _clean_price(item.get("price"))
+        if not price_qualifies(max_price, rule, price):
+            continue
+        candidate = {
+            "status": "in_stock",
+            "price": price,
+            "link": item.get("permalink"),
+            "item_id": item.get("id"),
+            "branches": [],
+            "detail": f"ML: {title[:80]} (disp. {qty})",
+        }
+        if best is None or price < best["price"]:
+            best = candidate
+    return best
+
+
+def check_mercadolibre(product: dict, cfg: dict, client: MercadoLibre) -> dict:
+    query = cfg.get("query") or product["name"]
+    if not client.configured:
+        log("    mercadolibre: sin ML_CLIENT_ID/ML_CLIENT_SECRET; "
+            "fuente bloqueada (la API exige token). Ver README.")
+        return {"status": "blocked", "price": None, "link": None,
+                "item_id": None, "branches": [],
+                "detail": "sin credenciales de API de Mercado Libre"}
+    status, items = client.search(query)
+    log(f"    mercadolibre q={query!r} -> {status} ({len(items)} resultados)")
+    if status != "ok":
+        return {"status": status, "price": None, "link": None,
+                "item_id": None, "branches": [], "detail": f"API ML {status}"}
+    best = filter_ml_items(product, cfg, items)
+    if best:
+        log(f"    mercadolibre: oferta que cumple ${best['price']:,.0f} "
+            f"({best['detail']})")
+        return best
+    return {"status": "out_of_stock", "price": None, "link": None,
+            "item_id": None, "branches": [],
+            "detail": "sin publicación nueva que cumpla título y precio objetivo"}
+
+
+# ---------------------------------------------------------------------------
+# Fuente: Amazon México (lectura pública de búsqueda)
+# ---------------------------------------------------------------------------
+
+
+class AmazonMX:
+    """Sesión de navegador normal contra amazon.com.mx.
+
+    Verificado 17-dic-2026: entrar primero a la portada (cookies) y
+    luego buscar devuelve resultados legibles. Si Amazon responde
+    captcha/503, se marca bloqueado y se sigue: no se evade el captcha.
+    Las búsquedas se espacian para no martillar el sitio.
+    """
+
+    def __init__(self) -> None:
+        self.session = requests.Session()
+        self._warmed = False
+        self._blocked = False
+
+    def _warm_up(self) -> None:
+        if self._warmed:
+            return
+        self._warmed = True
+        try:
+            self.session.get("https://www.amazon.com.mx/",
+                             headers=base_headers(), timeout=20)
+            time.sleep(1)
+        except requests.RequestException as exc:
+            log(f"    amazon: warm-up falló ({exc}); se intenta buscar igual")
+
+    def search_html(self, query: str) -> tuple[str, str]:
+        """Devuelve (status, html). status: ok | blocked | error."""
+        if self._blocked:
+            return "blocked", ""
+        self._warm_up()
+        try:
+            resp = self.session.get(
+                "https://www.amazon.com.mx/s",
+                params={"k": query},
+                headers={**base_headers(), "Referer": "https://www.amazon.com.mx/"},
+                timeout=25,
+            )
+        except requests.RequestException as exc:
+            log(f"    amazon: error de red: {exc}")
+            return "error", ""
+        html = resp.text or ""
+        low = norm(html)
+        if resp.status_code in (403, 429, 503) or any(
+            norm(m) in low for m in AMAZON_BLOCK_MARKERS
+        ) or 'data-component-type="s-search-result"' not in html:
+            log(f"    amazon: bloqueo/captcha probable "
+                f"(HTTP {resp.status_code}, {len(html)} bytes); "
+                f"se salta Amazon en esta corrida")
+            self._blocked = True
+            return "blocked", html
+        return "ok", html
+
+
+def parse_amazon_results(html: str) -> list[dict]:
+    """Extrae {asin, title, price, link} de la página de búsqueda.
+
+    Cada resultado es un <div data-asin="..." data-component-type=
+    "s-search-result">. Dentro del bloque puede haber tarjetas de otros
+    productos (carruseles), así que el bloque se corta en el segundo
+    data-asin: título y precio deben salir de la primera parte, que es
+    el producto principal. Sin ese corte salían precios de otros
+    productos pegados al título equivocado (verificado 17-dic-2026).
+    """
+    out = []
+    starts = list(re.finditer(
+        r'<div[^>]*data-asin="([A-Z0-9]{10})"[^>]*'
+        r'data-component-type="s-search-result"',
+        html,
+    ))
+    for i, m in enumerate(starts):
+        asin = m.group(1)
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(html)
+        block = html[m.start():end]
+        # Cortar en el SIGUIENTE data-asin (tarjetas de otros productos),
+        # buscando después de la etiqueta principal del resultado.
+        tag_end = block.find(">")
+        second = block.find('data-asin="', tag_end if tag_end != -1 else 10)
+        if second != -1:
+            block = block[:second]
+        title_m = re.search(r"<h2[^>]*>.*?<span[^>]*>(.*?)</span>", block, re.S)
+        title = ""
+        if title_m:
+            title = html_lib.unescape(
+                re.sub(r"<[^>]+>", "", title_m.group(1))).strip()
+        price_m = re.search(r'class="a-offscreen">\s*\$?([\d,]+\.?\d*)', block)
+        price = _clean_price(price_m.group(1)) if price_m else None
+        if "no disponible" in norm(block) and price is None:
+            continue
+        out.append({
+            "asin": asin,
+            "title": title,
+            "price": price,
+            "link": f"https://www.amazon.com.mx/dp/{asin}",
+        })
+    return out
+
+
+def filter_amazon_results(product: dict, cfg: dict, results: list) -> dict | None:
+    max_price = cfg["max_price"]
+    rule = cfg.get("rule", "lte")
+    best = None
+    for r in results:
+        if not r["title"] or not title_matches(product, r["title"]):
+            continue
+        if not price_qualifies(max_price, rule, r["price"]):
+            continue
+        candidate = {
+            "status": "in_stock",
+            "price": r["price"],
+            "link": r["link"],
+            "item_id": r["asin"],
+            "branches": [],
+            "detail": f"Amazon: {r['title'][:80]}",
+        }
+        if best is None or r["price"] < best["price"]:
+            best = candidate
+    return best
+
+
+def check_amazon(product: dict, cfg: dict, client: AmazonMX) -> dict:
+    query = cfg.get("query") or product["name"]
+    status, html = client.search_html(query)
+    log(f"    amazon q={query!r} -> {status}")
+    if status != "ok":
+        return {"status": status, "price": None, "link": None,
+                "item_id": None, "branches": [], "detail": f"Amazon {status}"}
+    results = parse_amazon_results(html)
+    log(f"    amazon: {len(results)} resultados parseados")
+    best = filter_amazon_results(product, cfg, results)
+    if best:
+        log(f"    amazon: oferta que cumple ${best['price']:,.0f} ({best['detail']})")
+        return best
+    return {"status": "out_of_stock", "price": None, "link": None,
+            "item_id": None, "branches": [],
+            "detail": "sin resultado que cumpla título y precio objetivo"}
+
+
+# ---------------------------------------------------------------------------
+# Decisión de alerta (lógica pura, probada en --self-test)
+# ---------------------------------------------------------------------------
+
+
+def decide(product: dict, source: str, cfg: dict, result: dict,
+           prev: dict) -> tuple[dict, str | None]:
+    """Compara el resultado de una fuente con su estado previo.
+
+    Devuelve (nuevo_estado_fuente, texto_alerta_o_None).
+    Sin lectura fiable (blocked/error/unknown) conserva el estado.
+    """
+    status = result["status"]
+    if status in ("blocked", "error", "unknown"):
+        log(f"    [{source}] sin lectura fiable ({status}); se conserva estado")
+        return prev, None
+
+    price = result["price"]
+    in_stock = status == "in_stock"
+    qualifying = in_stock and price_qualifies(
+        cfg["max_price"], cfg.get("rule", "lte"), price)
+
+    new_state = {
+        "in_stock": in_stock,
+        "qualifying": qualifying,
+        "price": price,
+        "link": result.get("link"),
+        "item_id": result.get("item_id"),
+        "branches": result.get("branches", []),
+        "last_alert": prev.get("last_alert"),
+    }
+
+    if not qualifying:
+        if in_stock:
+            log(f"    [{source}] en stock a ${price} pero NO cumple objetivo "
+                f"(tope ${cfg['max_price']}); sin alerta")
+        return new_state, None
+
+    # ¿Es la misma oferta ya avisada?
+    if prev.get("qualifying"):
+        same_item = (
+            prev.get("item_id") is not None
+            and prev.get("item_id") == result.get("item_id")
+        )
+        prev_price = prev.get("price")
+        price_dropped = (
+            isinstance(prev_price, (int, float)) and price is not None
+            and price <= prev_price * 0.95
+        )
+        # Walmart: misma URL pero sucursal nueva también amerita aviso.
+        new_branches = sorted(
+            set(result.get("branches") or []) - set(prev.get("branches") or []))
+        if same_item and not price_dropped and not new_branches:
+            log(f"    [{source}] misma oferta ya avisada; sin alerta repetida")
+            return new_state, None
+        if not same_item and prev.get("item_id") is None and not price_dropped:
+            log(f"    [{source}] ya estaba en stock con objetivo; sin repetir")
+            return new_state, None
+
+    sell = product.get("sell_price")
+    margin = (sell - price) if (sell is not None and price is not None) else None
+    hora = datetime.now(TZ_LOCAL).strftime("%d/%m %H:%M")
+    lines = [
+        f"🔔 ¡Stock! HS Cards — {STORE_LABELS[source]}",
+        f"📦 {product['name']}",
+        f"💲 ${price:,.0f} MXN",
+    ]
+    if result.get("branches"):
+        lines.append(f"🏬 Pickup: {', '.join(result['branches'])}")
+    if margin is not None:
+        lines.append(f"💰 Margen estimado: ~${margin:,.0f} por pieza "
+                     f"(venta ~${sell:,.0f})")
+    lines.append(f"🕐 {hora} (hora Mexicali)")
+    if result.get("link"):
+        lines.append(f"🔗 {result['link']}")
+    new_state["last_alert"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return new_state, "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Telegram
+# ---------------------------------------------------------------------------
+
+
+def send_telegram(text: str, dry_run: bool = False) -> bool:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if dry_run:
+        print("--- MENSAJE TELEGRAM (dry-run, no enviado) ---")
+        print(text)
+        print("--- fin del mensaje ---")
+        return True
+    if not token or not chat_id:
+        log("ERROR: faltan TELEGRAM_BOT_TOKEN y/o TELEGRAM_CHAT_ID "
+            "(configúralos como GitHub Secrets o en .env local).")
+        return False
+    try:
+        resp = requests.post(
+            TELEGRAM_API.format(token=token),
+            json={"chat_id": chat_id, "text": text,
+                  "disable_web_page_preview": True},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            log("    alerta enviada a Telegram")
+            return True
+        log(f"ERROR Telegram HTTP {resp.status_code}: {resp.text[:300]}")
+        return False
+    except requests.RequestException as exc:
+        log(f"ERROR enviando a Telegram: {exc}")
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Configuración y estado
+# ---------------------------------------------------------------------------
+
+
+def load_products(path: str) -> list:
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    products = data["products"]
+    for p in products:
+        # Compatibilidad con el formato v1 (urls/max_price a nivel producto).
+        if "sources" not in p and "urls" in p:
+            p["sources"] = {"walmart": {
+                "urls": p["urls"], "max_price": p["max_price"],
+                "rule": p.get("rule", "lte")}}
+    return products
+
+
+def load_state(path: str) -> dict:
+    state = {"version": 2, "products": {}}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                raw = json.load(fh)
+            if isinstance(raw, dict) and isinstance(raw.get("products"), dict):
+                for key, entry in raw["products"].items():
+                    if not isinstance(entry, dict):
+                        continue
+                    if "sources" in entry:  # formato v2
+                        state["products"][key] = entry
+                    else:  # formato v1: era solo Walmart
+                        state["products"][key] = {"sources": {"walmart": entry}}
+                return state
+        except (json.JSONDecodeError, OSError) as exc:
+            log(f"WARN: no se pudo leer {path} ({exc}); se usa estado vacío")
+    return state
+
+
+def save_state(path: str, state: dict) -> bool:
+    old = ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = fh.read()
+    new = json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if new == old:
+        return False
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(new)
+    return True
+
+
+EMPTY_SOURCE_STATE = {
+    "in_stock": False, "qualifying": False, "price": None,
+    "link": None, "item_id": None, "branches": [], "last_alert": None,
+}
+
+
+# ---------------------------------------------------------------------------
+# Self-test (lógica con datos simulados, sin red)
+# ---------------------------------------------------------------------------
+
+
+def self_test() -> int:
+    log("SELF-TEST v2: Walmart + Mercado Libre + Amazon (sin red)")
+
+    # --- Walmart: estructura real __NEXT_DATA__ observada dic-2026 ---
+    fixture = (
+        "<html><head></head><body>"
+        '<script id="__NEXT_DATA__" type="application/json" nonce="abc123">'
+        + json.dumps({
+            "props": {"pageProps": {"initialData": {"data": {"product": {
+                "name": "Binder Collection 30th Celebration",
+                "sellerName": None,
+                "availabilityStatus": "IN_STOCK",
+                "priceInfo": {"currentPrice": {"price": 553,
+                                               "priceString": "$553.00"}},
+                "pickupOption": {"availabilityStatus": "AVAILABLE"},
+                "fulfillmentLabel": [{
+                    "message": "Recoge en tienda, mañana en WM PLAZA SAN PEDRO",
+                    "locationText": "WM PLAZA SAN PEDRO",
+                    "fulfillmentMethod": "PICKUP",
+                }],
+                "secondaryOfferPrice": {"currentPrice": {"price": 900}},
+            }}}}}
+        })
+        + "</script></body></html>"
+    )
+    result = parse_walmart_page(fixture)
+    assert result["status"] == "in_stock" and result["price"] == 553, result
+    assert result["branches"] == ["Plaza San Pedro"], result
+    assert parse_walmart_page(fixture.replace('"IN_STOCK"', '"OUT_OF_STOCK"')
+                              )["status"] == "out_of_stock"
+    wall = ("<html><head><title>Verifica tu identidad</title></head><body>"
+            "Mantén presionado el botón para confirmar que no eres un robot."
+            "</body></html>")
+    assert parse_walmart_page(wall)["status"] == "blocked"
+    log("  Walmart parse/bloqueo OK")
+
+    # --- Filtro de títulos ---
+    bundle = {
+        "key": "bundle", "name": "Booster Bundle 30th Celebration (EN)",
+        "sell_price": 850,
+        "must_include": ["booster bundle"],
+        "must_include_any": ["30th", "30 aniversario"],
+    }
+    assert title_matches(bundle, "Pokémon TCG 30th Celebration Booster Bundle Inglés")
+    assert title_matches(bundle, "Booster Bundle 30 Aniversario Pokemon")
+    assert not title_matches(bundle, "Booster Bundle 30th Celebration Español")
+    assert not title_matches(bundle, "Booster Bundle Pitch Black Inglés")
+    assert not title_matches(bundle, "Display Booster Bundle 30th Celebration")
+    assert not title_matches(bundle, "Preventa Booster Bundle 30th Celebration")
+    log("  filtro de títulos OK")
+
+    # --- Mercado Libre: filtro de items de la API ---
+    ml_cfg = {"query": "pokemon 30th booster bundle", "max_price": 500}
+    ml_items = [
+        {"id": "MLM1", "title": "Pokemon 30th Celebration Booster Bundle Ingles",
+         "price": 1450, "condition": "new", "currency_id": "MXN",
+         "available_quantity": 3, "permalink": "https://ejemplo/1"},
+        {"id": "MLM2", "title": "Pokemon 30th Celebration Booster Bundle Ingles",
+         "price": 490, "condition": "new", "currency_id": "MXN",
+         "available_quantity": 2, "permalink": "https://ejemplo/2"},
+        {"id": "MLM3", "title": "Pokemon 30th Celebration Booster Bundle Español",
+         "price": 300, "condition": "new", "currency_id": "MXN",
+         "available_quantity": 5, "permalink": "https://ejemplo/3"},
+        {"id": "MLM4", "title": "Pokemon 30th Celebration Booster Bundle Ingles",
+         "price": 450, "condition": "new", "currency_id": "MXN",
+         "available_quantity": 0, "permalink": "https://ejemplo/4"},
+    ]
+    best = filter_ml_items(bundle, ml_cfg, ml_items)
+    assert best and best["item_id"] == "MLM2" and best["price"] == 490, best
+    assert filter_ml_items(bundle, ml_cfg, ml_items[:1]) is None
+    log("  Mercado Libre filtro OK (elige $490, ignora reventa/español/sin stock)")
+
+    # --- Amazon: parseo de búsqueda + filtro ---
+    amazon_html = """
+    <div role="listitem" data-asin="B0H783FY5Z" data-index="3"
+         data-component-type="s-search-result" class="s-result-item">
+      <h2><span>Pokémon 30TH Celebration Booster Bundle</span></h2>
+      <span class="a-price"><span class="a-offscreen">$1,479.49</span></span>
+      <div data-asin="B0OTROPROD"><span class="a-offscreen">$171.00</span></div>
+    </div>
+    <div role="listitem" data-asin="B0AAAAAAAA" data-index="4"
+         data-component-type="s-search-result" class="s-result-item">
+      <h2><span>Pokemon TCG 30th Celebration Booster Bundle Ingles Sellado</span></h2>
+      <span class="a-price"><span class="a-offscreen">$499.00</span></span>
+    </div>
+    <div role="listitem" data-asin="B09S3XY35L" data-index="5"
+         data-component-type="s-search-result" class="s-result-item">
+      <h2><span>Rompecabezas Pokémon Clásico 1000 piezas</span></h2>
+      <span class="a-price"><span class="a-offscreen">$118.00</span></span>
+    </div>
+    """
+    results = parse_amazon_results(amazon_html)
+    assert len(results) == 3, results
+    best_amz = filter_amazon_results(bundle, {"max_price": 500}, results)
+    assert best_amz and best_amz["item_id"] == "B0AAAAAAAA", best_amz
+    assert best_amz["link"] == "https://www.amazon.com.mx/dp/B0AAAAAAAA"
+    log("  Amazon parse/filtro OK")
+
+    # --- decide(): alerta nueva, sin repetición, re-alerta por baja ---
+    cfg = {"max_price": 500}
+    res = {"status": "in_stock", "price": 490, "link": "https://ejemplo/2",
+           "item_id": "MLM2", "branches": [], "detail": ""}
+    state1, alert1 = decide(bundle, "mercadolibre", cfg, res,
+                            dict(EMPTY_SOURCE_STATE))
+    assert alert1 and "$490" in alert1 and "Mercado Libre" in alert1, alert1
+    state2, alert2 = decide(bundle, "mercadolibre", cfg, res, state1)
+    assert alert2 is None, alert2
+    res_drop = {**res, "price": 460}
+    _, alert3 = decide(bundle, "mercadolibre", cfg, res_drop, state2)
+    assert alert3 and "$460" in alert3, alert3
+    res_new = {**res, "item_id": "MLM9", "link": "https://ejemplo/9"}
+    _, alert4 = decide(bundle, "mercadolibre", cfg, res_new, state2)
+    assert alert4, "publicación distinta debe re-alertar"
+    blocked = {"status": "blocked", "price": None, "link": None,
+               "item_id": None, "branches": [], "detail": ""}
+    state5, alert5 = decide(bundle, "mercadolibre", cfg, blocked, state2)
+    assert alert5 is None and state5 == state2
+    expensive = {**res, "price": 1450, "item_id": "MLM1"}
+    _, alert6 = decide(bundle, "mercadolibre", cfg, expensive,
+                       dict(EMPTY_SOURCE_STATE))
+    assert alert6 is None
+    log("  decide() OK: alerta, dedupe, baja de precio, bloqueo fail-safe")
+
+    # --- Regla 'lt' ---
+    assert price_qualifies(306, "lt", 306) is False
+    assert price_qualifies(306, "lt", 305) is True
+    assert price_qualifies(500, "lte", 500) is True
+    log("  reglas de precio OK")
+
+    log("SELF-TEST: todo correcto ✅")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="HS Cards: alertas de stock (Walmart, Mercado Libre, "
+                    "Amazon México) por Telegram")
+    parser.add_argument("--products", default=DEFAULT_PRODUCTS_FILE)
+    parser.add_argument("--state", default=DEFAULT_STATE_FILE)
+    parser.add_argument("--dry-run", action="store_true",
+                        help="no envía a Telegram, solo imprime los mensajes")
+    parser.add_argument("--self-test", action="store_true",
+                        help="prueba la lógica con datos simulados (sin red)")
+    parser.add_argument("--source", choices=["walmart", "mercadolibre", "amazon"],
+                        help="revisar solo una fuente")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+
+    load_dotenv()
+    products = load_products(args.products)
+    state = load_state(args.state)
+    ml_client = MercadoLibre()
+    amazon_client = AmazonMX()
+
+    alerts: list[str] = []
+    for product in products:
+        key = product["key"]
+        log(f"[{key}] {product['name']}")
+        entry = state["products"].setdefault(key, {"sources": {}})
+        entry.setdefault("sources", {})
+        for source, cfg in product.get("sources", {}).items():
+            if args.source and source != args.source:
+                continue
+            if source not in STORE_LABELS:
+                log(f"    fuente desconocida {source!r}; se salta")
+                continue
+            prev = entry["sources"].get(source, dict(EMPTY_SOURCE_STATE))
+            try:
+                if source == "walmart":
+                    result = check_walmart(product, cfg)
+                elif source == "mercadolibre":
+                    result = check_mercadolibre(product, cfg, ml_client)
+                else:
+                    result = check_amazon(product, cfg, amazon_client)
+                    time.sleep(1.5)  # espaciar búsquedas en Amazon
+                new_state, alert = decide(product, source, cfg, result, prev)
+            except Exception as exc:  # nunca tumbar la corrida por un producto
+                log(f"    ERROR inesperado en [{key}/{source}]: {exc}")
+                continue
+            entry["sources"][source] = new_state
+            if alert:
+                alerts.append(alert)
+
+    if alerts:
+        if not args.dry_run and not (
+            os.environ.get("TELEGRAM_BOT_TOKEN")
+            and os.environ.get("TELEGRAM_CHAT_ID")
+        ):
+            log("ERROR: hay alertas pero faltan los secrets de Telegram. "
+                "El estado SÍ se guardó; configura los secrets.")
+            save_state(args.state, state)
+            return 2
+        for alert in alerts:
+            send_telegram(alert, dry_run=args.dry_run)
+    else:
+        log("Sin ofertas nuevas que cumplan los objetivos. Sin alertas.")
+
+    changed = save_state(args.state, state)
+    log(f"Estado guardado en {args.state} (cambió: {changed})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
