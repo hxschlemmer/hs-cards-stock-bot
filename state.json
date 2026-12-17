@@ -194,12 +194,12 @@
       "sources": {
         "amazon": {
           "branches": [],
-          "in_stock": false,
-          "item_id": null,
-          "last_alert": null,
-          "link": null,
-          "price": null,
-          "qualifying": false
+          "in_stock": true,
+          "item_id": "B0H8T1JVG5",
+          "last_alert": "2026-12-17T20:17:30Z",
+          "link": "https://www.amazon.com.mx/dp/B0H8T1JVG5",
+          "price": 549.0,
+          "qualifying": true
         },
         "mercadolibre": {
           "branches": [],
