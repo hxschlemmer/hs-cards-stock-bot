@@ -1,4 +1,630 @@
 {
-  "version": 2,
-  "products": {}
+  "products": {
+    "binder": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0H7818YHY",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0H7818YHY",
+          "min_date": "2026-12-18",
+          "min_price": 1185.92,
+          "price": 1185.92,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "bundle": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0H783FY5Z",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0H783FY5Z",
+          "min_date": "2026-12-18",
+          "min_price": 1400.0,
+          "price": 1400.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "chaos_rising_blister": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0GR6M4JV3",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0GR6M4JV3",
+          "min_date": "2026-12-18",
+          "min_price": 422.0,
+          "price": 422.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "chaos_rising_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": {
+            "item_id": "B0GR6N18F6",
+            "price": 1099.0
+          },
+          "in_stock": true,
+          "item_id": "B0GR6N18F6",
+          "last_alert": "2026-12-18T22:41:27Z",
+          "link": "https://www.amazon.com.mx/dp/B0GR6N18F6",
+          "min_date": "2026-12-18",
+          "min_price": 1099.0,
+          "price": 1099.0,
+          "qualifying": true
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "delta_reign_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "etb_30th": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0H78BB9TY",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0H78BB9TY",
+          "min_date": "2026-12-18",
+          "min_price": 2499.0,
+          "price": 2499.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "flowing_fists_bundle": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "flowing_fists_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "fp_s1": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "fp_s2": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "fp_s3": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "mega_zygarde_premium": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0GNCGT9KK",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0GNCGT9KK",
+          "min_date": "2026-12-18",
+          "min_price": 1299.0,
+          "price": 1299.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "mew_figure": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": {
+            "item_id": "B0H8T1JVG5",
+            "price": 889.0
+          },
+          "in_stock": true,
+          "item_id": "B0H8T1JVG5",
+          "last_alert": "2026-12-18T22:41:27Z",
+          "link": "https://www.amazon.com.mx/dp/B0H8T1JVG5",
+          "min_date": "2026-12-18",
+          "min_price": 889.0,
+          "price": 889.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "mini_tin": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "perfect_order_blister": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": {
+            "item_id": "B0GWNKJC4G",
+            "price": 248.0
+          },
+          "in_stock": true,
+          "item_id": "B0GWNKJC4G",
+          "last_alert": "2026-12-18T22:41:28Z",
+          "link": "https://www.amazon.com.mx/dp/B0GWNKJC4G",
+          "min_date": "2026-12-18",
+          "min_price": 248.0,
+          "price": 248.0,
+          "qualifying": true
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "pitch_black_blister": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": true,
+          "item_id": "B0HB5T3TVD",
+          "last_alert": null,
+          "link": "https://www.amazon.com.mx/dp/B0HB5T3TVD",
+          "min_date": "2026-12-18",
+          "min_price": 395.0,
+          "price": 395.0,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "pitch_black_bundle": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "pitch_black_etb": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "walmart": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    },
+    "tin_30th_sylveon_greninja": {
+      "sources": {
+        "amazon": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        },
+        "mercadolibre": {
+          "branches": [],
+          "discount_alert": null,
+          "in_stock": false,
+          "item_id": null,
+          "last_alert": null,
+          "link": null,
+          "min_date": null,
+          "min_price": null,
+          "price": null,
+          "qualifying": false
+        }
+      }
+    }
+  },
+  "version": 2
 }
