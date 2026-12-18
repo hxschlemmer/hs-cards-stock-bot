@@ -123,6 +123,7 @@ GLOBAL_EXCLUDE = [
 ]
 
 TELEGRAM_API = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM_PHOTO_API = "https://api.telegram.org/bot{token}/sendPhoto"
 ML_API = "https://api.mercadolibre.com"
 ML_SITE = "MLM"  # México
 
@@ -464,9 +465,17 @@ def parse_walmart_page(html: str) -> dict:
     if data is not None:
         result = parse_next_data(data)
         if result["status"] != "unknown":
+            og = re.search(
+                r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', html)
+            if og:
+                result["image"] = html_lib.unescape(og.group(1))
             return result
     result = parse_json_ld(extract_json_ld(html))
     if result["status"] != "unknown":
+        og = re.search(
+            r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', html)
+        if og:
+            result["image"] = html_lib.unescape(og.group(1))
         return result
     return {"status": "unknown", "price": None, "branches": [],
             "detail": "Estructura de página no reconocida"}
@@ -611,6 +620,8 @@ def filter_ml_items(product: dict, cfg: dict, items: list) -> dict | None:
             "price": price,
             "link": item.get("permalink"),
             "item_id": item.get("id"),
+            "image": (item.get("thumbnail") or "").replace(
+                "http://", "https://") or None,
             "branches": [],
             "detail": f"ML: {title[:80]} (disp. {qty})",
         }
@@ -731,6 +742,9 @@ def parse_amazon_results(html: str) -> list[dict]:
         if title_m:
             title = html_lib.unescape(
                 re.sub(r"<[^>]+>", "", title_m.group(1))).strip()
+        img_m = re.search(
+            r'<img[^>]+src="(https://[^"]+)"', block)
+        image = html_lib.unescape(img_m.group(1)) if img_m else None
         price_m = re.search(r'class="a-offscreen">\s*\$?([\d,]+\.?\d*)', block)
         price = _clean_price(price_m.group(1)) if price_m else None
         if "no disponible" in norm(block) and price is None:
@@ -740,6 +754,7 @@ def parse_amazon_results(html: str) -> list[dict]:
             "title": title,
             "price": price,
             "link": f"https://www.amazon.com.mx/dp/{asin}",
+            "image": image,
         })
     return out
 
@@ -758,6 +773,7 @@ def filter_amazon_results(product: dict, cfg: dict, results: list) -> dict | Non
             "price": r["price"],
             "link": r["link"],
             "item_id": r["asin"],
+            "image": r.get("image"),
             "branches": [],
             "detail": f"Amazon: {r['title'][:80]}",
         }
@@ -974,7 +990,8 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
     # el estado de esta fuente para que la próxima corrida reintente.
     # (Bug 17-dic-2026: se marcaba antes de enviar y 8 alertas se
     # perdieron en silencio con las corridas en verde.)
-    return new_state, "\n".join(lines)
+    return new_state, {"text": "\n".join(lines),
+                       "image": result.get("image")}
 
 
 # ---------------------------------------------------------------------------
@@ -982,11 +999,14 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
 # ---------------------------------------------------------------------------
 
 
-def send_telegram(text: str, dry_run: bool = False) -> bool:
+def send_telegram(text: str, dry_run: bool = False,
+                  image: str | None = None) -> bool:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
     if dry_run:
         print("--- MENSAJE TELEGRAM (dry-run, no enviado) ---")
+        if image:
+            print(f"[foto: {image}]")
         print(text)
         print("--- fin del mensaje ---")
         return True
@@ -994,6 +1014,25 @@ def send_telegram(text: str, dry_run: bool = False) -> bool:
         log("ERROR: faltan TELEGRAM_BOT_TOKEN y/o TELEGRAM_CHAT_ID "
             "(configúralos como GitHub Secrets o en .env local).")
         return False
+    if image:
+        # Foto del producto con la alerta como caption: Hugo decide
+        # en segundos sin abrir el link. Si Telegram rechaza la foto
+        # (URL caída, formato), se cae al mensaje de texto normal.
+        try:
+            resp = requests.post(
+                TELEGRAM_PHOTO_API.format(token=token),
+                json={"chat_id": chat_id, "photo": image,
+                      "caption": text[:1024]},
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                log("    alerta con foto enviada a Telegram")
+                return True
+            log(f"WARN Telegram foto HTTP {resp.status_code}; "
+                "se intenta como texto")
+        except requests.RequestException as exc:
+            log(f"WARN enviando foto a Telegram: {exc}; "
+                "se intenta como texto")
     try:
         resp = requests.post(
             TELEGRAM_API.format(token=token),
@@ -1214,13 +1253,13 @@ def self_test() -> int:
            "item_id": "MLM2", "branches": [], "detail": ""}
     state1, alert1 = decide(bundle, "mercadolibre", cfg, res,
                             dict(EMPTY_SOURCE_STATE))
-    assert alert1 and "$490" in alert1 and "Mercado Libre" in alert1, alert1
-    assert "Precio objetivo" in alert1, alert1
+    assert alert1 and "$490" in alert1["text"] and "Mercado Libre" in alert1["text"], alert1
+    assert "Precio objetivo" in alert1["text"], alert1
     state2, alert2 = decide(bundle, "mercadolibre", cfg, res, state1)
     assert alert2 is None, alert2
     res_drop = {**res, "price": 460}
     _, alert3 = decide(bundle, "mercadolibre", cfg, res_drop, state2)
-    assert alert3 and "$460" in alert3, alert3
+    assert alert3 and "$460" in alert3["text"], alert3
     res_new = {**res, "item_id": "MLM9", "link": "https://ejemplo/9"}
     _, alert4 = decide(bundle, "mercadolibre", cfg, res_new, state2)
     assert alert4, "publicación distinta debe re-alertar"
@@ -1254,23 +1293,23 @@ def self_test() -> int:
     # $500): alerta de descuento; también rompe el mínimo, así que va
     # UN solo mensaje combinado.
     ds2, da2 = decide(disc_product, "amazon", dcfg, res_at(800), ds1)
-    assert da2 and "Descuento" in da2 and "Mínimo histórico" in da2, da2
-    assert da2.count("🔔") == 1, da2
-    assert "https://ejemplo/d" in da2, da2
-    assert "Verifica que envíe a Mexicali" in da2, da2  # alerta Amazon
-    assert "Verifica que envíe a Mexicali" not in alert1, alert1  # ML no
+    assert da2 and "Descuento" in da2["text"] and "Mínimo histórico" in da2["text"], da2
+    assert da2["text"].count("🔔") == 1, da2
+    assert "https://ejemplo/d" in da2["text"], da2
+    assert "Verifica que envíe a Mexicali" in da2["text"], da2  # alerta Amazon
+    assert "Verifica que envíe a Mexicali" not in alert1["text"], alert1  # ML no
     # Dedupe: mismo artículo y precio no repite.
     ds3, da3 = decide(disc_product, "amazon", dcfg, res_at(800), ds2)
     assert da3 is None, da3
     # Baja otro 5% ($760 = $800 * 0.95): re-alerta.
     ds4, da4 = decide(disc_product, "amazon", dcfg, res_at(760), ds3)
-    assert da4 and "Descuento" in da4, da4
+    assert da4 and "Descuento" in da4["text"], da4
     # El precio vuelve a la normalidad: se limpia la deduplicación y
     # cuando baja otra vez, vuelve a avisar.
     ds5, da5 = decide(disc_product, "amazon", dcfg, res_at(1000), ds4)
     assert da5 is None and ds5["discount_alert"] is None, (da5, ds5)
     _, da6 = decide(disc_product, "amazon", dcfg, res_at(800), ds5)
-    assert da6 and "Descuento" in da6, da6
+    assert da6 and "Descuento" in da6["text"], da6
     log("  descuento OK: dispara, combinado, dedupe, re-alerta 5%, regreso")
 
     # --- Techo sell_price: "descuento" de reventa inflada no alerta ---
@@ -1300,7 +1339,7 @@ def self_test() -> int:
         "Preventa Pokemon Mega Evolution Flowing Fists Booster Bundle Ingles")
     _, fa1 = decide(ff, "amazon", {"max_price": 589}, res_at(589, "FF1"),
                     dict(EMPTY_SOURCE_STATE))
-    assert fa1 and "Precio objetivo" in fa1 and "preventa" in fa1, fa1
+    assert fa1 and "Precio objetivo" in fa1["text"] and "preventa" in fa1["text"], fa1
     log("  preventa OK: solo pre-lanzamientos, con aviso en la alerta")
 
     # --- Mínimo histórico aislado (sin descuento ni objetivo) ---
@@ -1310,9 +1349,9 @@ def self_test() -> int:
     assert ha1 is None and hs1["min_price"] == 700, (ha1, hs1)  # siembra
     assert hs1["min_date"], hs1
     hs2, ha2 = decide(hist_product, "amazon", dcfg, res_at(650, "H1"), hs1)
-    assert ha2 and "🏷️ Mínimo histórico" in ha2, ha2
-    assert "Descuento -" not in ha2 and "Precio objetivo" not in ha2, ha2
-    assert "$700" in ha2, ha2  # incluye el mínimo anterior
+    assert ha2 and "🏷️ Mínimo histórico" in ha2["text"], ha2
+    assert "Descuento -" not in ha2["text"] and "Precio objetivo" not in ha2["text"], ha2
+    assert "$700" in ha2["text"], ha2  # incluye el mínimo anterior
     hs3, ha3 = decide(hist_product, "amazon", dcfg, res_at(650, "H1"), hs2)
     assert ha3 is None, ha3  # mismo precio no rompe el mínimo
     hs4, ha4 = decide(hist_product, "amazon", dcfg, res_at(645, "H1"), hs3)
@@ -1330,7 +1369,7 @@ def self_test() -> int:
                 "branches": [], "last_alert": None}
     os1, oa1 = decide(disc_product, "amazon", dcfg, res_at(800, "OLD1"),
                       old_prev)
-    assert oa1 and "Descuento" in oa1, oa1
+    assert oa1 and "Descuento" in oa1["text"], oa1
     assert os1["min_price"] == 800 and os1["min_date"], os1
     # Producto sin normal_price (products.json viejo): no rompe, sin descuento.
     legacy = {"key": "legacy", "name": "Legacy (EN)", "sell_price": 850,
@@ -1450,8 +1489,9 @@ def main(argv: list[str] | None = None) -> int:
                 entry["sources"][source] = prev
             save_state(args.state, state)
             return 2
-        for text, entry, source, prev, new_state in alerts:
-            if send_telegram(text, dry_run=args.dry_run):
+        for alert, entry, source, prev, new_state in alerts:
+            if send_telegram(alert["text"], dry_run=args.dry_run,
+                             image=alert.get("image")):
                 new_state["last_alert"] = datetime.now(
                     timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             else:
