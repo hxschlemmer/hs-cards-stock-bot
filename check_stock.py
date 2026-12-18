@@ -965,8 +965,11 @@ def decide(product: dict, source: str, cfg: dict, result: dict,
         lines.append("⚠️ Verifica que envíe a Mexicali antes de pagar")
     if result.get("link"):
         lines.append(f"🔗 {result['link']}")
-    new_state["last_alert"] = datetime.now(timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
+    # OJO: last_alert NO se marca aquí. Se marca en main() solo si
+    # Telegram confirma el envío; si el envío falla, main() revierte
+    # el estado de esta fuente para que la próxima corrida reintente.
+    # (Bug 17-dic-2026: se marcaba antes de enviar y 8 alertas se
+    # perdieron en silencio con las corridas en verde.)
     return new_state, "\n".join(lines)
 
 
@@ -1400,7 +1403,9 @@ def main(argv: list[str] | None = None) -> int:
     ml_client = MercadoLibre()
     amazon_client = AmazonMX()
 
-    alerts: list[str] = []
+    # (texto, entry, source, prev_state, new_state): se guarda el
+    # estado previo para revertirlo si Telegram rechaza el envío.
+    alerts: list[tuple] = []
     for product in products:
         key = product["key"]
         log(f"[{key}] {product['name']}")
@@ -1427,24 +1432,43 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             entry["sources"][source] = new_state
             if alert:
-                alerts.append(alert)
+                alerts.append((alert, entry, source, prev, new_state))
 
+    failed = 0
     if alerts:
         if not args.dry_run and not (
             os.environ.get("TELEGRAM_BOT_TOKEN")
             and os.environ.get("TELEGRAM_CHAT_ID")
         ):
             log("ERROR: hay alertas pero faltan los secrets de Telegram. "
-                "El estado SÍ se guardó; configura los secrets.")
+                "No se marca ninguna como enviada; configura los secrets.")
+            for _text, entry, source, prev, _new in alerts:
+                entry["sources"][source] = prev
             save_state(args.state, state)
             return 2
-        for alert in alerts:
-            send_telegram(alert, dry_run=args.dry_run)
+        for text, entry, source, prev, new_state in alerts:
+            if send_telegram(text, dry_run=args.dry_run):
+                new_state["last_alert"] = datetime.now(
+                    timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            else:
+                # Telegram rechazó el envío: revertir el estado de
+                # esta fuente para que la próxima corrida vuelva a
+                # detectar la oferta y reintente, en vez de darla
+                # por avisada en silencio.
+                entry["sources"][source] = prev
+                failed += 1
+                log(f"    [{source}] envío falló; estado revertido, "
+                    "se reintenta en la próxima corrida")
     else:
         log("Sin ofertas nuevas (objetivo/descuento/mínimo). Sin alertas.")
 
     changed = save_state(args.state, state)
     log(f"Estado guardado en {args.state} (cambió: {changed})")
+    if failed:
+        log(f"ERROR: {failed} alerta(s) no llegaron a Telegram. "
+            "Revisa TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID y que le "
+            "hayas dado /start al bot.")
+        return 3
     return 0
 
 
