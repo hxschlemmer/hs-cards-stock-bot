@@ -115,6 +115,10 @@ GLOBAL_EXCLUDE = [
     "preventa", "pre-venta", "apartado", "preventas",
     "caja vacia", "caja vacía", "solo caja", "sin sobres",
     "sobre suelto", "sobre individual", "1 sobre", "un sobre",
+    # Blister de 1 solo sobre (checklane): no es el 3-pack que buscamos.
+    # Detectado el 2026-12-18: alerta falsa de Perfect Order a $248.
+    "checklane", "1 paquete de refuerzo", "1 booster pack",
+    "single pack", "single booster",
     "display", "lote", "reempacado", "abierto", "usado",
 ]
 
