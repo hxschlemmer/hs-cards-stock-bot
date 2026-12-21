@@ -832,14 +832,14 @@
             "item_id": "B0H784PJ49",
             "price": 489.0
           },
-          "in_stock": true,
-          "item_id": "B0H77XJC85",
+          "in_stock": false,
+          "item_id": null,
           "last_alert": "2026-12-21T22:45:52Z",
-          "link": "https://www.amazon.com.mx/dp/B0H77XJC85",
+          "link": null,
           "min_date": "2026-12-20",
           "min_price": 489.0,
-          "price": 489.0,
-          "qualifying": true
+          "price": null,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
