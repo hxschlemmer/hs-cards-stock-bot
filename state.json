@@ -569,14 +569,14 @@
             "item_id": "B0H8T1JVG5",
             "price": 549.0
           },
-          "in_stock": true,
-          "item_id": "B0H8T1JVG5",
+          "in_stock": false,
+          "item_id": null,
           "last_alert": "2026-12-23T15:52:56Z",
-          "link": "https://www.amazon.com.mx/dp/B0H8T1JVG5",
+          "link": null,
           "min_date": "2026-12-23",
           "min_price": 549.0,
-          "price": 549.0,
-          "qualifying": true
+          "price": null,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
