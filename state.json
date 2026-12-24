@@ -51,7 +51,7 @@
           "link": "https://www.amazon.com.mx/dp/B0H783FY5Z",
           "min_date": "2026-12-18",
           "min_price": 1349.0,
-          "price": 1450.0,
+          "price": 1349.0,
           "qualifying": false
         },
         "mercadolibre": {
@@ -119,7 +119,7 @@
           "link": "https://www.amazon.com.mx/dp/B0GR6Q72ND",
           "min_date": "2026-12-20",
           "min_price": 789.0,
-          "price": 799.0,
+          "price": 829.0,
           "qualifying": false
         },
         "mercadolibre": {
@@ -569,14 +569,14 @@
             "item_id": "B0H8T1JVG5",
             "price": 549.0
           },
-          "in_stock": false,
-          "item_id": null,
-          "last_alert": "2026-12-23T15:52:56Z",
-          "link": null,
+          "in_stock": true,
+          "item_id": "B0H8T1JVG5",
+          "last_alert": "2026-12-24T04:00:15Z",
+          "link": "https://www.amazon.com.mx/dp/B0H8T1JVG5",
           "min_date": "2026-12-23",
           "min_price": 549.0,
-          "price": null,
-          "qualifying": false
+          "price": 549.0,
+          "qualifying": true
         },
         "mercadolibre": {
           "branches": [],
@@ -671,7 +671,7 @@
           "link": "https://www.amazon.com.mx/dp/B0GG11K25W",
           "min_date": "2026-12-18",
           "min_price": 749.0,
-          "price": 853.85,
+          "price": 898.0,
           "qualifying": false
         },
         "mercadolibre": {
@@ -835,14 +835,14 @@
             "item_id": "B0H784PJ49",
             "price": 489.0
           },
-          "in_stock": false,
-          "item_id": null,
-          "last_alert": "2026-12-22T06:05:46Z",
-          "link": null,
+          "in_stock": true,
+          "item_id": "B0H77XJC85",
+          "last_alert": "2026-12-24T04:00:15Z",
+          "link": "https://www.amazon.com.mx/dp/B0H77XJC85",
           "min_date": "2026-12-20",
           "min_price": 489.0,
-          "price": null,
-          "qualifying": false
+          "price": 489.0,
+          "qualifying": true
         },
         "mercadolibre": {
           "branches": [],
