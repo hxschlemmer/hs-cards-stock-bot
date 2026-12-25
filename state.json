@@ -227,18 +227,15 @@
       "sources": {
         "amazon": {
           "branches": [],
-          "discount_alert": {
-            "item_id": "B0HG3MQDWP",
-            "price": 1099.0
-          },
+          "discount_alert": null,
           "in_stock": true,
-          "item_id": "B0HG3MQDWP",
+          "item_id": "B0HP1RX5TH",
           "last_alert": "2026-12-25T13:54:15Z",
-          "link": "https://www.amazon.com.mx/dp/B0HG3MQDWP",
+          "link": "https://www.amazon.com.mx/dp/B0HP1RX5TH",
           "min_date": "2026-12-22",
           "min_price": 1099.0,
-          "price": 1099.0,
-          "qualifying": true
+          "price": 1403.48,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
