@@ -203,13 +203,13 @@
             "item_id": "B0HG3RVZLW",
             "price": 589.0
           },
-          "in_stock": false,
-          "item_id": null,
+          "in_stock": true,
+          "item_id": "B0HG3RVZLW",
           "last_alert": "2026-12-24T14:30:06Z",
-          "link": null,
+          "link": "https://www.amazon.com.mx/dp/B0HG3RVZLW",
           "min_date": "2026-12-20",
           "min_price": 589.0,
-          "price": null,
+          "price": 589.0,
           "qualifying": false
         },
         "mercadolibre": {
