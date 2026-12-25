@@ -578,8 +578,8 @@
           "link": "https://www.amazon.com.mx/dp/B0H8T1JVG5",
           "min_date": "2026-12-23",
           "min_price": 549.0,
-          "price": 549.0,
-          "qualifying": true
+          "price": 889.0,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
