@@ -85,13 +85,13 @@
         "amazon": {
           "branches": [],
           "discount_alert": null,
-          "in_stock": true,
-          "item_id": "B0GR6M4JV3",
+          "in_stock": false,
+          "item_id": null,
           "last_alert": null,
-          "link": "https://www.amazon.com.mx/dp/B0GR6M4JV3",
+          "link": null,
           "min_date": "2026-12-18",
           "min_price": 422.0,
-          "price": 559.0,
+          "price": null,
           "qualifying": false
         },
         "mercadolibre": {
