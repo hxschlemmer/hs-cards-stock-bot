@@ -816,13 +816,13 @@
         "walmart": {
           "branches": [],
           "discount_alert": null,
-          "in_stock": false,
-          "item_id": null,
+          "in_stock": true,
+          "item_id": "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-mega-evolution-pitch-black-elite-trainer-box-en-ingles/00019621415742",
           "last_alert": null,
-          "link": null,
-          "min_date": null,
-          "min_price": null,
-          "price": null,
+          "link": "https://www.walmart.com.mx/ip/cartas-coleccionables-pokemon-tcg-mega-evolution-pitch-black-elite-trainer-box-en-ingles/00019621415742",
+          "min_date": "2026-12-27",
+          "min_price": 2989.0,
+          "price": 2989.0,
           "qualifying": false
         }
       }
