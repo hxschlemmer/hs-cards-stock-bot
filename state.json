@@ -475,18 +475,15 @@
       "sources": {
         "amazon": {
           "branches": [],
-          "discount_alert": {
-            "item_id": "B0GXJ8CSTY",
-            "price": 879.0
-          },
+          "discount_alert": null,
           "in_stock": true,
           "item_id": "B0GXJ8CSTY",
           "last_alert": "2026-12-31T10:38:50Z",
           "link": "https://www.amazon.com.mx/dp/B0GXJ8CSTY",
           "min_date": "2026-12-18",
           "min_price": 879.0,
-          "price": 879.0,
-          "qualifying": true
+          "price": 1189.0,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
