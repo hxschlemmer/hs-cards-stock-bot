@@ -85,13 +85,13 @@
         "amazon": {
           "branches": [],
           "discount_alert": null,
-          "in_stock": false,
-          "item_id": null,
+          "in_stock": true,
+          "item_id": "B0GR6M4JV3",
           "last_alert": null,
-          "link": null,
+          "link": "https://www.amazon.com.mx/dp/B0GR6M4JV3",
           "min_date": "2026-12-18",
           "min_price": 422.0,
-          "price": null,
+          "price": 528.0,
           "qualifying": false
         },
         "mercadolibre": {
@@ -234,14 +234,14 @@
             "item_id": "B0HG3MQDWP",
             "price": 1099.0
           },
-          "in_stock": true,
-          "item_id": "B0HG3MQDWP",
+          "in_stock": false,
+          "item_id": null,
           "last_alert": "2027-01-01T08:33:39Z",
-          "link": "https://www.amazon.com.mx/dp/B0HG3MQDWP",
+          "link": null,
           "min_date": "2026-12-22",
           "min_price": 1099.0,
-          "price": 1099.0,
-          "qualifying": true
+          "price": null,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
@@ -268,7 +268,7 @@
           "link": "https://www.amazon.com.mx/dp/B0H8SV3WJ8",
           "min_date": "2026-12-18",
           "min_price": 2499.0,
-          "price": 2989.0,
+          "price": 2849.0,
           "qualifying": false
         },
         "mercadolibre": {
