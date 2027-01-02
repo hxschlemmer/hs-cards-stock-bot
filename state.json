@@ -140,18 +140,15 @@
       "sources": {
         "amazon": {
           "branches": [],
-          "discount_alert": {
-            "item_id": "B0GR6N18F6",
-            "price": 1099.0
-          },
+          "discount_alert": null,
           "in_stock": true,
           "item_id": "B0GR6N18F6",
           "last_alert": "2027-01-02T02:04:09Z",
           "link": "https://www.amazon.com.mx/dp/B0GR6N18F6",
           "min_date": "2026-12-18",
           "min_price": 1099.0,
-          "price": 1099.0,
-          "qualifying": true
+          "price": 1290.0,
+          "qualifying": false
         },
         "mercadolibre": {
           "branches": [],
